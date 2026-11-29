@@ -1,4 +1,5 @@
-cmake_minimum_required (VERSION 2.8)
+cmake_minimum_required(VERSION 3.16)
 
-project (Demo1)
+project(Demo1 LANGUAGES CXX)
+
 add_executable(Demo main.cc)

@@ -1,1 +1,39 @@
+# ---- 构建目录（out-of-source build）----
 build/
+cmake-build-*/
+
+# ---- CMake 配置生成物（in-source build）----
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+Testing/
+install_manifest.txt
+compile_commands.json
+
+# ---- 编译中间产物 ----
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+
+# ---- 各 Demo 生成的可执行文件（add_executable 目标名统一为 Demo）----
+Demo
+
+# ---- CPack 打包产物（Demo8 用 cpack 生成）----
+CPackConfig.cmake
+CPackSourceConfig.cmake
+*.tar.gz
+*.tar.Z
+*.tar.bz2
+*.zip
+*.dmg
+*.deb
+*.rpm
+*.sh
