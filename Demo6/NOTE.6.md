@@ -77,11 +77,18 @@ endif()
 | 变量 | `USE_MYMATH` | `HAVE_POW` |
 | 有 pow 时 | 需要 `-DUSE_MYMATH=OFF` 才用标准库 | 自动用标准库，无需手工干预 |
 
-## 构建与运行
+## 要敲的命令
+
+在 `Demo6/` 目录下，依次执行：
 
 ```sh
+# 1. 配置
 cmake -S . -B build
+
+# 2. 编译
 cmake --build build
+
+# 3. 运行
 ./build/Demo 2 10
-# 多数 Linux/macOS 上：Now we use the standard library.  2 ^ 10 is 1024
+# 多数 Linux/macOS 上输出：Now we use the standard library.  2 ^ 10 is 1024
 ```

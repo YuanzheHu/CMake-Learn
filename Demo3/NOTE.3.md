@@ -78,10 +78,17 @@ target_include_directories(MathFunctions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 好处是跨平台：挪到 Windows 会自动变成 `MathFunctions.lib`，一行 CMake 都不用改。
 
-## 构建与运行
+## 要敲的命令
+
+在 `Demo3/` 目录下，依次执行：
 
 ```sh
+# 1. 配置
 cmake -S . -B build
+
+# 2. 编译
 cmake --build build
-./build/Demo 2 10          # 2 ^ 10 is 1024
+
+# 3. 运行（计算 2 的 10 次方）
+./build/Demo 2 10          # 输出 2 ^ 10 is 1024
 ```

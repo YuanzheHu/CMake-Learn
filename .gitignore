@@ -1,6 +1,7 @@
 # ---- 构建目录（out-of-source build）----
 build/
 cmake-build-*/
+install/
 
 # ---- CMake 配置生成物（in-source build）----
 CMakeCache.txt

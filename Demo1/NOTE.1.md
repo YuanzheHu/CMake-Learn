@@ -33,17 +33,22 @@ add_executable(Demo main.cc)
 3. `add_executable(Demo main.cc)`
    把 `main.cc` 编译成一个名为 `Demo` 的**可执行文件**。第一个参数是目标名，后面是源文件列表。
 
-## 构建与运行
+## 要敲的命令
 
-推荐使用 out-of-source 构建（生成文件都进 `build/`，源码目录保持干净）：
+在 `Demo1/` 目录下，依次执行：
 
 ```sh
-cmake -S . -B build      # 配置：读当前目录的 CMakeLists.txt，生成到 build/
-cmake --build build      # 编译
-./build/Demo 2 10        # 运行：2 ^ 10 is 1024
+# 1. 配置（生成 build/ 目录）
+cmake -S . -B build
+
+# 2. 编译（生成可执行文件 build/Demo）
+cmake --build build
+
+# 3. 运行（计算 2 的 10 次方）
+./build/Demo 2 10
 ```
 
-> 旧教程里常写 `cmake .`（in-source 构建，产物和源码混在一起），现代实践统一用 `-S . -B build`。
+> 推荐 out-of-source 构建：产物都进 `build/`，源码目录保持干净。旧教程的 `cmake .`（in-source 构建）会把产物和源码混在一起，现代实践统一用 `-S . -B build`。
 
 ## 命令行参数说明
 

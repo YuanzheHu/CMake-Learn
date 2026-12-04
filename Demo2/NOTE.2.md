@@ -48,10 +48,17 @@ add_executable(Demo ${DIR_SRCS})
 
 显式列出的好处是：**构建目标对读者一目了然**，新增文件时显式加一行即可。源文件很多时，更现代的做法是用 `target_sources()` 或在子目录用 `add_library`（见 Demo3）。
 
-## 构建与运行
+## 要敲的命令
+
+在 `Demo2/` 目录下，依次执行：
 
 ```sh
+# 1. 配置
 cmake -S . -B build
+
+# 2. 编译
 cmake --build build
-./build/Demo 7 3          # 7 ^ 3 is 343
+
+# 3. 运行（计算 7 的 3 次方）
+./build/Demo 7 3          # 输出 7 ^ 3 is 343
 ```

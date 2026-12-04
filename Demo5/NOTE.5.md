@@ -60,7 +60,7 @@ install(FILES MathFunctions.h DESTINATION include)
 - `install(FILES ... DESTINATION include)`：把 `config.h`、`MathFunctions.h` 安装到 `<prefix>/include`。
 - `install(TARGETS MathFunctions DESTINATION lib)`：把静态库安装到 `<prefix>/lib`。
 
-`DESTINATION` 是**相对路径**，真正的根目录由变量 `CMAKE_INSTALL_PREFIX` 决定（默认 `/usr/local`）。可覆盖：
+`DESTINATION` 是**相对路径**，真正的根目录由变量 `CMAKE_INSTALL_PREFIX` 决定。本 Demo 已在 [CMakeLists.txt](CMakeLists.txt) 里把安装根目录设为项目下的 `install/`（CMake 默认本是 `/usr/local`，改成项目内目录是为了练习时不污染系统）。也可在命令行手动覆盖：
 
 ```sh
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/your/path
@@ -85,7 +85,28 @@ cd build && ctest          # 或 cmake --build build --target test
 
 三个 `do_test(...)` 用例写法相同，只有参数不同，于是用 `function(do_test ...)` 封装。注意本仓库用的是 **`function`**（旧教程原文是 `macro`）：`function` 有自己的作用域，不会污染外部变量，比 `macro`（纯文本替换、共享调用者作用域）更安全，是现代推荐写法。
 
-## 运行结果（示例）
+## 要敲的命令
+
+在 `Demo5/` 目录下，依次执行：
+
+```sh
+# 1. 配置
+cmake -S . -B build
+
+# 2. 编译
+cmake --build build
+
+# 3. 运行
+./build/Demo 2 10      # Now we use our own Math library.  2 ^ 10 is 1024
+
+# 4. 运行测试
+ctest --test-dir build
+
+# 5. 安装（装到 Demo5/install/）
+cmake --install build
+```
+
+测试结果（示例）：
 
 ```
 Running tests...

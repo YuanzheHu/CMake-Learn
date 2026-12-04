@@ -4,6 +4,12 @@ cmake_minimum_required(VERSION 3.16)
 # 项目信息
 project(Demo5 LANGUAGES CXX)
 
+# 安装根目录默认指向 /usr/local，这里改到本项目下的 install/，避免污染系统目录
+# 只在用户没有显式指定 -DCMAKE_INSTALL_PREFIX=... 时才生效
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX "${PROJECT_SOURCE_DIR}/install" CACHE PATH "安装根目录" FORCE)
+endif()
+
 # 是否使用自带的 MathFunctions 库（先于 configure_file 定义）
 option(USE_MYMATH "Use provided math implementation" ON)
 

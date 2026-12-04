@@ -78,11 +78,20 @@ project(Demo7 VERSION 1.0 LANGUAGES CXX)
 | `@VAR@` | 文本替换成变量值 | 变量为 `1` → 输出 `1` |
 | `#cmakedefine01 VAR` | 总是输出带值宏 | `#define VAR 1` 或 `#define VAR 0` |
 
-## 构建与运行
+## 要敲的命令
+
+在 `Demo7/` 目录下，依次执行：
 
 ```sh
+# 1. 配置
 cmake -S . -B build
+
+# 2. 编译
 cmake --build build
+
+# 3. 运行（不带参数：打印版本号 + 用法提示）
 ./build/Demo              # ./Demo Version 1.0   Usage: ./Demo base exponent
+
+# 4. 运行（带参数：计算结果）
 ./build/Demo 2 10         # 2 ^ 10 is 1024
 ```

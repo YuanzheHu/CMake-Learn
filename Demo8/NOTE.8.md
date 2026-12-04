@@ -43,17 +43,26 @@ include(CPack)
 3. `include(CPack)`
    真正导入 CPack 模块。它会读取前面设置的 `CPACK_*` 变量，在 `build/` 里生成 `CPackConfig.cmake` 和 `CPackSourceConfig.cmake` 两份打包配置。
 
-## 打包流程
+## 要敲的命令
 
-先正常构建（并执行 `install` 规则，CPack 打包基于安装结果）：
+在 `Demo8/` 目录下，依次执行：
 
 ```sh
+# 1. 配置
 cmake -S . -B build
+
+# 2. 编译
 cmake --build build
+
+# 3. 生成二进制安装包（在 build/ 里执行 cpack）
 cd build
-cpack -C CPackConfig.cmake           # 生成二进制安装包
-cpack -C CPackSourceConfig.cmake     # 生成源码安装包
+cpack -C CPackConfig.cmake
+
+# 4. 生成源码安装包
+cpack -C CPackSourceConfig.cmake
 ```
+
+> CPack 打包基于 `install` 规则（见 Demo5），所以写好了 `install` 才能正常打包。
 
 生成产物（依平台而定，Linux 下典型如）：
 

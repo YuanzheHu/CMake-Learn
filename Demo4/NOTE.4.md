@@ -85,21 +85,27 @@ endif()
 
 CMake 是**顺序执行**的脚本。`configure_file` 在**执行到它的那一刻**就读取变量并生成文件，不会「等变量齐了再生成」。若把 `option()` 放后面，执行到 `configure_file` 时 `USE_MYMATH` 尚未定义，会被当作假，永远生成 `/* #undef USE_MYMATH */`——即使命令行传了 `-DUSE_MYMATH=ON` 也无效。
 
-## 两种模式的编译结果对比
+## 要敲的命令
+
+在 `Demo4/` 目录下，依次执行：
+
+**模式一：使用自带库（默认，`USE_MYMATH=ON`）**
 
 ```sh
-# 模式一：使用自带库（默认）
 cmake -S . -B build
 cmake --build build
 ./build/Demo 2 10      # "Now we use our own Math library."  2 ^ 10 is 1024
+```
 
-# 模式二：使用标准库
+**模式二：使用标准库（`USE_MYMATH=OFF`）**
+
+```sh
 cmake -S . -B build-off -DUSE_MYMATH=OFF
 cmake --build build-off
 ./build-off/Demo 2 10  # "Now we use the standard library."  2 ^ 10 is 1024
 ```
 
-生成的 `build/config.h` 分别为 `#define USE_MYMATH` 和 `/* #undef USE_MYMATH */`。
+两种模式生成的 `build/config.h` / `build-off/config.h` 分别为 `#define USE_MYMATH` 和 `/* #undef USE_MYMATH */`。
 
 ## 完整心智模型
 

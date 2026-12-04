@@ -8,18 +8,18 @@ CMake 是一个跨平台的构建系统生成器：用平台无关的 `CMakeList
 
 ## 目录
 
-每个 Demo 的详细讲解都放在对应目录下的 `NOTE.md` 里，从简到难递进：
+每个 Demo 的详细讲解都放在对应目录下的编号笔记里（`NOTE.1` ~ `NOTE.8`），从简到难递进：
 
 | Demo | 主题 | 讲解 |
 | --- | --- | --- |
-| [Demo1](Demo1) | 单个源文件 | [NOTE.md](Demo1/NOTE.md) |
-| [Demo2](Demo2) | 同一目录，多个源文件 | [NOTE.md](Demo2/NOTE.md) |
-| [Demo3](Demo3) | 多个目录 + 静态库（target-based、可见性） | [NOTE.md](Demo3/NOTE.md) |
-| [Demo4](Demo4) | 自定义编译选项（option / configure_file） | [NOTE.md](Demo4/NOTE.md) |
-| [Demo5](Demo5) | 安装与测试（install / CTest） | [NOTE.md](Demo5/NOTE.md) |
-| [Demo6](Demo6) | 添加环境检查（check_function_exists） | [NOTE.md](Demo6/NOTE.md) |
-| [Demo7](Demo7) | 添加版本号（project VERSION） | [NOTE.md](Demo7/NOTE.md) |
-| [Demo8](Demo8) | 生成安装包（CPack） | [NOTE.md](Demo8/NOTE.md) |
+| [Demo1](Demo1) | 单个源文件 | [NOTE.1](Demo1/NOTE.1.md) |
+| [Demo2](Demo2) | 同一目录，多个源文件 | [NOTE.2](Demo2/NOTE.2.md) |
+| [Demo3](Demo3) | 多个目录 + 静态库（target-based、可见性） | [NOTE.3](Demo3/NOTE.3.md) |
+| [Demo4](Demo4) | 自定义编译选项（option / configure_file） | [NOTE.4](Demo4/NOTE.4.md) |
+| [Demo5](Demo5) | 安装与测试（install / CTest） | [NOTE.5](Demo5/NOTE.5.md) |
+| [Demo6](Demo6) | 添加环境检查（check_function_exists） | [NOTE.6](Demo6/NOTE.6.md) |
+| [Demo7](Demo7) | 添加版本号（project VERSION） | [NOTE.7](Demo7/NOTE.7.md) |
+| [Demo8](Demo8) | 生成安装包（CPack） | [NOTE.8](Demo8/NOTE.8.md) |
 
 📖 命令速查表：[cmake-cheatsheet.md](cmake-cheatsheet.md)
 
