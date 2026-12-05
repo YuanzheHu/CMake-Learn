@@ -76,6 +76,8 @@ cmake --build build --verbose
 
 应该能看到 `main.cc` 和 `MathFunctions.cc` 分别被编译，最后再链接成 `Demo`。
 
+> 💡 概念补充：为什么只改一个源文件，构建时却只有少数文件被重编？见 [增量编译](../concepts/incremental-build.md)。
+
 ## 5. 常见问题与本节边界
 
 ### 只修改了头文件，为什么通常不需要把它写进 `add_executable()`？

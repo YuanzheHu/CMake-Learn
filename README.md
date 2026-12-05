@@ -24,6 +24,13 @@ CMake 是一个跨平台的构建系统生成器：用平台无关的 `CMakeList
 
 📖 命令速查表：[cmake-cheatsheet.md](cmake-cheatsheet.md)
 
+## 概念补充
+
+横跨多个 Demo 的通用概念独立成文，放在 [concepts/](concepts/) 目录，按需阅读：
+
+- [增量编译](concepts/incremental-build.md) —— 构建系统如何只重编被改动的文件
+- [`apt install` 背后发生了什么？](concepts/apt-install-behind-the-scenes.md) —— 理解二进制包、源码包、开发包、运行时包，以及 CPack 与 Linux 包管理器的关系
+
 ## 相关链接
 
 - [CMake 官方主页](https://cmake.org)
