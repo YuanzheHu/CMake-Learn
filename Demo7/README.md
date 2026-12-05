@@ -2,7 +2,17 @@
 
 > 用 `check_function_exists` 探测系统是否自带 `pow` 函数：有就用系统库，没有就用自带的 `power` 实现。这是「让构建过程适配不同平台」的典型手法。
 
-## 目录结构
+## 1. 本节要解决的问题
+
+Demo5 需要用户手动设置选项，Demo6 增加了安装和测试。本节进一步让 CMake 自动检测环境，减少用户手工选择。
+
+本节结束后，你应该能够：
+
+- 使用 CMake 内置检查模块；
+- 区分配置阶段检测和编译阶段使用；
+- 根据检测结果选择库和源码分支。
+
+## 2. 项目结构与完整代码
 
 ```
 Demo7/
@@ -15,7 +25,7 @@ Demo7/
     └── MathFunctions.h
 ```
 
-## CMakeLists.txt（核心部分）
+### CMakeLists.txt（核心部分）
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
@@ -42,16 +52,16 @@ if(NOT HAVE_POW)
 endif()
 ```
 
-（`install` / `test` 部分沿用 Demo5，此处略去。）
+（`install` / `test` 部分沿用 Demo6，此处略去。）
 
-## config.h.in
+### config.h.in
 
 ```
 // does the platform provide pow function?
 #cmakedefine HAVE_POW
 ```
 
-## 逐条讲解
+## 3. 关键变化与实现原理
 
 1. `include(CheckFunctionExists)`
    加载 CMake 内置的 `CheckFunctionExists` 模块，它提供 `check_function_exists` 命令。
@@ -69,7 +79,7 @@ endif()
 4. `#cmakedefine HAVE_POW` + `#ifdef HAVE_POW`（见 [main.cc](main.cc)）
    把 CMake 的检测结果翻译成 C 宏，源码据此选择 `pow()` 或 `power()`。注意这里的语义与 Demo5 相反：`HAVE_POW` 为真时用平台数学函数。
 
-## 与 Demo5 的区别
+### 与 Demo5 的区别
 
 | | Demo5 | Demo7 |
 |---|---|---|
@@ -77,7 +87,7 @@ endif()
 | 变量 | `USE_MYMATH` | `HAVE_POW` |
 | 有 pow 时 | 需要 `-DUSE_MYMATH=OFF` 才用标准库 | 自动用标准库，无需手工干预 |
 
-## 构建与运行
+## 4. 构建、运行与观察
 
 在 `Demo7/` 目录下，依次执行：
 
@@ -92,3 +102,33 @@ cmake --build build
 ./build/Demo 2 10
 # 多数 Linux/macOS 上输出：Now we use the standard library.  2 ^ 10 is 1024
 ```
+
+查看配置结果：
+
+```sh
+grep HAVE_POW build/config.h
+```
+
+不同平台或工具链可能得到不同的检测结果，因此程序输出不应该被写成跨平台固定值。
+
+## 5. 常见问题与本节边界
+
+### `check_function_exists` 是否等于完整验证了函数可用？
+
+不完全等同。它主要验证链接阶段是否能找到符号，不自动保证头文件声明、C++ 调用方式和运行时动态库加载都没有问题。
+
+本节还没有讨论：
+
+- 更精确的符号和源码编译检查；
+- 交叉编译工具链；
+- 动态库 RPATH。
+
+## 6. 小结与下一步
+
+本节的核心是：
+
+```text
+配置阶段检测环境 → 生成配置宏 → 选择构建分支
+```
+
+下一节将把项目版本号集中交给 `project(... VERSION ...)` 管理。

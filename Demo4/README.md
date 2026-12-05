@@ -4,11 +4,7 @@
 
 ## 1. 本节要解决的问题
 
-Demo3 已经把 `MathFunctions` 编译成静态库。本节继续使用相同的代码，但把它改成动态库：
-
-```text
-MathFunctions.cc → 动态库 MathFunctions → Demo 链接并运行
-```
+Demo3 已经把 `MathFunctions` 编译成静态库。本节继续使用相同的代码，但把它改成动态库。
 
 本节结束后，你应该能够：
 
@@ -17,25 +13,9 @@ MathFunctions.cc → 动态库 MathFunctions → Demo 链接并运行
 - 理解动态库在链接阶段和运行阶段的区别；
 - 使用系统工具查看可执行文件依赖的动态库。
 
-## 2. 从上一个 Demo 到本 Demo
+## 2. 项目结构与完整代码
 
-Demo3 的核心写法是：
-
-```cmake
-add_library(MathFunctions STATIC MathFunctions.cc)
-```
-
-本节只把库类型改为：
-
-```cmake
-add_library(MathFunctions SHARED MathFunctions.cc)
-```
-
-主程序仍然通过目标名 `MathFunctions` 链接，不需要手动拼接平台相关的库文件名。
-
-## 目录结构
-
-```
+```text
 Demo4/
 ├── CMakeLists.txt
 ├── main.cc
@@ -45,132 +25,133 @@ Demo4/
     └── MathFunctions.h
 ```
 
-## 根目录 CMakeLists.txt
+根目录 [CMakeLists.txt](CMakeLists.txt) 的关键部分：
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
 
 project(Demo4 LANGUAGES CXX)
 
-# 添加 math 子目录，生成 MathFunctions 库
 add_subdirectory(math)
 
 add_executable(Demo main.cc)
-
-# 链接 MathFunctions 库
-# PRIVATE：库的 include 路径与链接只用于构建 Demo 自身，不向外传播
 target_link_libraries(Demo PRIVATE MathFunctions)
+
+include(GNUInstallDirs)
+
+install(TARGETS Demo MathFunctions
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
 ```
 
-## 子目录 math/CMakeLists.txt
+子目录 [math/CMakeLists.txt](math/CMakeLists.txt)：
 
 ```cmake
-# 生成动态库（显式指定 SHARED 类型）
 add_library(MathFunctions SHARED MathFunctions.cc)
 
-# 把当前目录暴露为库的 PUBLIC 头文件路径：
-# 任何链接 MathFunctions 的目标都会自动获得该 include 路径
-target_include_directories(MathFunctions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(MathFunctions
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 ```
 
-## 逐条讲解
+## 3. 关键变化与实现原理
 
-1. `add_subdirectory(math)`
-   告诉 CMake「去 `math/` 目录读那里的 `CMakeLists.txt` 并加入构建」。这样项目按模块拆目录，每个目录一个 `CMakeLists.txt`。子目录会被**立即处理**，所以后续的 `target_link_libraries(Demo ... MathFunctions)` 时，`MathFunctions` 目标已经存在。
+相比 Demo3，核心变化是：
 
-2. `add_library(MathFunctions SHARED MathFunctions.cc)`
-   生成一个名为 `MathFunctions` 的**动态库**。不同平台的典型产物是：Linux 的 `.so`、macOS 的 `.dylib`、Windows 的 `.dll`。文件名由 CMake 和平台规则决定。
+```cmake
+add_library(MathFunctions STATIC MathFunctions.cc)
+add_library(MathFunctions SHARED MathFunctions.cc)
+```
 
-3. `target_include_directories(MathFunctions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")`
-   **本 Demo 的核心**：把 `math/` 目录加进 `MathFunctions` 这个库的「使用需求」。关键字 `PUBLIC` 决定该需求会**随库传播给所有链接它的人**。所以 `main.cc` 里写 `#include "MathFunctions.h"`（而非 `math/MathFunctions.h`）也能编译通过——`Demo` 链接 `MathFunctions` 时自动继承了这条 include 路径。
+静态库通常在链接阶段把需要的代码放入可执行文件；动态库则让可执行文件保留对外部库的运行时依赖。
 
-4. `target_link_libraries(Demo PRIVATE MathFunctions)`
-   `Demo` 链接 `MathFunctions`。`PRIVATE` 表示该依赖只用于构建 `Demo` 自己，不再向外传播。
+不同平台的典型动态库产物是：
 
-## 可见性关键字：PRIVATE / PUBLIC / INTERFACE
+| 平台 | 文件 |
+| --- | --- |
+| Linux | `libMathFunctions.so` |
+| macOS | `libMathFunctions.dylib` |
+| Windows | `MathFunctions.dll` |
 
-这是现代 CMake 最核心的心智模型，同时适用于 `target_include_directories`、`target_link_libraries`、`target_compile_definitions` 等命令：
+安装规则中的三个类别分别表示：
 
-| 关键字 | 用于构建自己 | 传播给依赖者 | 典型场景 |
-|---|---|---|---|
-| `PRIVATE` | ✅ | ❌ | 只在 `.cc` 内部用到，不对外暴露 |
-| `PUBLIC` | ✅ | ✅ | 库的对外接口（头文件里被 include） |
-| `INTERFACE` | ❌ | ✅ | 纯头文件库（header-only） |
+- `RUNTIME`：可执行文件，Windows 的 DLL 也属于运行时文件；
+- `LIBRARY`：Linux 的 `.so` 和 macOS 的 `.dylib`；
+- `ARCHIVE`：静态库，以及 Windows 的 import library。
 
-本 Demo 正好是两个典型搭配：`MathFunctions` 用 `PUBLIC`（它的头文件是对外接口），`Demo` 用 `PRIVATE`（它只是「使用」库，不再转手）。
+## 4. 构建、运行与观察
 
-## 动态库涉及三个阶段
+在 `Demo4/` 目录下执行：
+
+```sh
+cmake -S . -B build
+cmake --build build
+./build/Demo 2 10
+```
+
+预期输出：
 
 ```text
-编译 MathFunctions.cc
-        ↓
-生成动态库
-        ↓
-编译 main.cc
-        ↓
-链接 Demo 和动态库
-        ↓
-运行时加载动态库
+2 ^ 10 is 1024
 ```
 
-静态库通常在链接阶段把需要的代码放入可执行文件；动态库则让可执行文件保留对外部库的运行时依赖。因此，“链接成功”不一定代表运行时一定能找到动态库。
-
-## 关于 `lib` 前缀和平台产物
-
-写 CMake 时始终用**逻辑名** `MathFunctions`，而磁盘上的文件是 `libMathFunctions.a`。这个 `lib` 前缀来自 **Unix 平台的库命名约定**（链接器用 `-l<名字>` 查找 `lib<名字>.a` / `lib<名字>.so`），由 CMake 按平台自动拼上：
-
-```
-最终文件名 = 平台前缀 + target名 + 平台后缀
-```
-
-好处是跨平台：CMake 会根据当前平台生成对应的动态库文件，一行 CMake 都不用改。
-
-## 查看动态库依赖
-
-macOS：
+查看动态库依赖：
 
 ```sh
+# macOS
 otool -L build/Demo
-```
 
-Linux：
-
-```sh
+# Linux
 ldd build/Demo
 ```
 
-Windows 可以使用：
-
-```powershell
-dumpbin /DEPENDENTS build\Demo.exe
-```
-
-## 安装动态库
-
-本 Demo 使用 `RUNTIME`、`LIBRARY` 和 `ARCHIVE` 区分不同类型的安装产物：
+安装到临时目录：
 
 ```sh
 cmake --install build --prefix "$PWD/stage"
 ```
 
-预期安装结果类似：
+这条命令不是重新编译，而是执行 [CMakeLists.txt](CMakeLists.txt) 中声明的 `install(...)` 规则，把构建产物复制并整理到安装目录。
+
+命令可以拆成三部分理解：
+
+- `cmake --install build`：执行 `build/` 中已经生成的安装脚本；
+- `--prefix`：临时指定安装根目录；
+- `"$PWD/stage"`：当前目录下的 `stage/` 目录，其中 `$PWD` 表示当前工作目录。
+
+安装结果通常类似：
 
 ```text
-stage/bin/Demo
-stage/lib/libMathFunctions.dylib   # macOS
-stage/include/MathFunctions.h
+stage/
+├── bin/
+│   └── Demo
+├── include/
+│   └── MathFunctions.h
+└── lib/
+    └── libMathFunctions.dylib
 ```
 
-Linux 和 Windows 的文件名会根据平台不同而变化。
+这里要区分两个目录：
 
-## 本节的边界
+```text
+build/
+    开发构建产物，供当前项目测试
 
-本节已经验证：
+stage/
+    模拟正式安装结果，供用户或其他项目使用
+```
 
-- CMake 可以构建动态库；
-- 主程序可以链接动态库；
-- 动态库可以在开发构建目录中被程序加载；
-- 动态库可以通过基础安装规则安装。
+使用 `stage/` 而不是直接安装到系统目录，是因为默认安装目录可能是 `/usr/local`，需要管理员权限，也可能污染系统环境。临时安装目录便于检查、删除和重新生成。
+
+macOS 上预计可以看到 `stage/lib/libMathFunctions.dylib`。
+
+## 5. 常见问题与本节边界
+
+### 为什么链接成功但运行可能失败？
+
+链接器找到动态库，并不代表程序运行时的动态加载器也能找到它。编译、链接和运行时加载是三个不同阶段。
 
 本节还没有讨论：
 
@@ -179,32 +160,13 @@ Linux 和 Windows 的文件名会根据平台不同而变化。
 - ABI 兼容性；
 - 通过 `find_package()` 使用安装后的库。
 
-## 小结
+## 6. 小结与下一步
+
+本节的核心是：
 
 ```text
-STATIC 改为 SHARED
-        ↓
-构建产物从静态库变成动态库
-        ↓
-程序除了链接库，还需要在运行时找到库
+STATIC → SHARED
+链接时包含代码 → 运行时加载外部库
 ```
 
 下一节将在此基础上介绍如何通过 `option()` 和 `configure_file()` 控制构建分支。
-
-## 构建与运行
-
-在 `Demo4/` 目录下，依次执行：
-
-```sh
-# 1. 配置
-cmake -S . -B build
-
-# 2. 编译
-cmake --build build
-
-# 3. 运行（计算 2 的 10 次方）
-./build/Demo 2 10          # 输出 2 ^ 10 is 1024
-
-# 4. （可选）清理构建目录，从头再来
-cmake -E rm -rf build
-```

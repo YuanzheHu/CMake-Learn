@@ -29,6 +29,7 @@ Demo
 
 # ---- 本地计划 / 笔记（不入库）----
 REFACTOR_PLAN.md
+AGENTS.md
 
 # ---- CPack 打包产物（Demo8 用 cpack 生成）----
 CPackConfig.cmake

@@ -1,10 +1,20 @@
-# Demo5：自定义编译选项
+# Demo5：构建选项和配置头文件
 
-> 用 `option` 定义开关、`configure_file` 生成配置头文件、`if/else` 控制构建分支，让同一个项目可以在「自带库」和「系统标准库」之间切换。
+> 使用 `option()` 和 `configure_file()`，让用户在配置阶段选择实现方式。
 
-## 目录结构
+## 1. 本节要解决的问题
 
-```
+Demo4 固定使用动态库实现数学函数。本节希望让用户在配置时选择：使用项目自带的 `MathFunctions`，还是使用平台提供的 `pow`。
+
+本节结束后，你应该能够：
+
+- 定义 CMake 配置选项；
+- 用配置头文件把 CMake 变量传给 C/C++ 源码；
+- 根据选项决定构建和链接哪些目标。
+
+## 2. 项目结构与完整代码
+
+```text
 Demo5/
 ├── CMakeLists.txt
 ├── config.h.in
@@ -15,111 +25,93 @@ Demo5/
     └── MathFunctions.h
 ```
 
-## CMakeLists.txt
+[CMakeLists.txt](CMakeLists.txt) 的核心部分：
 
 ```cmake
-cmake_minimum_required(VERSION 3.16)
-
 project(Demo5 LANGUAGES CXX)
 
-# 是否使用自带的 MathFunctions 库
-# 注意：option 必须先于 configure_file，否则 configure_file 里的
-# #cmakedefine 读不到 USE_MYMATH 的值，永远生成 #undef
 option(USE_MYMATH "Use provided math implementation" ON)
 
-# 加入配置头文件：由 config.h.in 生成 config.h 到二进制目录
 configure_file(
     "${PROJECT_SOURCE_DIR}/config.h.in"
     "${PROJECT_BINARY_DIR}/config.h"
 )
 
 add_executable(Demo main.cc)
-
-# 让 main.cc 能找到生成的 config.h（位于二进制目录）
 target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
 
-# 根据选项决定链接哪个库
 if(USE_MYMATH)
     add_subdirectory(math)
     target_link_libraries(Demo PRIVATE MathFunctions)
 else()
-    # 使用平台提供的 pow。Linux 常见需要链接数学库 m；
-    # Windows 不应无条件链接名为 m 的库。
     if(UNIX AND NOT APPLE)
         target_link_libraries(Demo PRIVATE m)
     endif()
 endif()
 ```
 
-## config.h.in
+[config.h.in](config.h.in)：
 
-```
+```c
 #cmakedefine USE_MYMATH
 ```
 
-## 逐条讲解
+## 3. 关键变化与实现原理
 
-1. `option(USE_MYMATH "..." ON)`
-   创建一个 CMake 变量 `USE_MYMATH`，取值 `ON`/`OFF`，默认 `ON`。用户可在配置时用 `-DUSE_MYMATH=OFF` 覆盖。
+配置过程可以理解为：
 
-2. `configure_file(in out)`
-   把模板 `config.h.in` 复制生成到 `build/config.h`，并把其中的 CMake 变量替换成实际值。**生成的文件永远进 `build/`，源码目录保持干净**。
+```text
+-DUSE_MYMATH=OFF
+        ↓
+option() 得到 CMake 变量
+        ↓
+configure_file() 生成 config.h
+        ↓
+main.cc 用 #ifdef 选择代码
+        ↓
+if() 决定构建和链接哪个库
+```
 
-3. `#cmakedefine USE_MYMATH`（模板里的指令）
-   这是 CMake 专用指令（不是 C 语法），根据同名 CMake 变量的真假输出：
+`#cmakedefine USE_MYMATH` 会根据变量真假生成 `#define` 或 `/* #undef */`。因此 `option()` 必须在 `configure_file()` 之前执行。
 
-   | 变量 `USE_MYMATH` | 生成结果 |
-   |---|---|
-   | `ON`/非空 | `#define USE_MYMATH` |
-   | `OFF`/未定义 | `/* #undef USE_MYMATH */` |
+## 4. 构建、运行与观察
 
-   于是 CMake 变量被翻译成 C 宏，打通了「构建期」和「编译期」。
-
-4. `target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")`
-   因为 `config.h` 生成在 `build/`，必须把 `build/` 加进 `Demo` 的头文件搜索路径，否则 `#include <config.h>` 找不到。
-
-5. `if(USE_MYMATH) / else() / endif()`
-   CMake 的条件分支：`ON` 时构建 `math/` 并链接自带库；`OFF` 时使用平台提供的 `pow`。Linux 常见需要额外链接数学库 `m`，而 Windows 不应无条件链接名为 `m` 的库。
-
-6. C/C++ 侧的 `#ifdef USE_MYMATH`（见 [main.cc](main.cc)）
-   根据宏是否存在，选择调用自带的 `power()` 还是标准库 `pow()`。
-
-## ⚠️ 关键顺序：option 必须在 configure_file 之前
-
-CMake 是**顺序执行**的脚本。`configure_file` 在**执行到它的那一刻**就读取变量并生成文件，不会「等变量齐了再生成」。若把 `option()` 放后面，执行到 `configure_file` 时 `USE_MYMATH` 尚未定义，会被当作假，永远生成 `/* #undef USE_MYMATH */`——即使命令行传了 `-DUSE_MYMATH=ON` 也无效。
-
-## 构建与运行
-
-在 `Demo5/` 目录下，依次执行：
-
-**模式一：使用自带库（默认，`USE_MYMATH=ON`）**
+默认使用自带实现：
 
 ```sh
 cmake -S . -B build
 cmake --build build
-./build/Demo 2 10      # "Now we use our own Math library."  2 ^ 10 is 1024
+./build/Demo 2 10
 ```
 
-**模式二：使用标准库（`USE_MYMATH=OFF`）**
+切换到平台实现：
 
 ```sh
 cmake -S . -B build-off -DUSE_MYMATH=OFF
 cmake --build build-off
-./build-off/Demo 2 10  # "Now we use the standard library."  2 ^ 10 is 1024
+./build-off/Demo 2 10
 ```
 
-两种模式生成的 `build/config.h` / `build-off/config.h` 分别为 `#define USE_MYMATH` 和 `/* #undef USE_MYMATH */`。
+两种构建的 `config.h` 内容不同，构建分支也不同。
 
-## 完整心智模型
+## 5. 常见问题与本节边界
 
+### 为什么修改 `USE_MYMATH` 后结果没有变化？
+
+CMake 变量会保存在构建目录的缓存中。建议为不同配置使用不同构建目录，或重新配置同一个目录。
+
+本节还没有讨论：
+
+- 自动检测平台能力；
+- 安装和测试；
+- 动态库的运行时搜索路径。
+
+## 6. 小结与下一步
+
+本节的核心是：
+
+```text
+CMake 变量 → 配置头文件 → 编译期分支 → 构建分支
 ```
-cmake -DUSE_MYMATH=OFF
-        ↓
-option() 定义 CMake 变量 USE_MYMATH
-        ↓
-configure_file() 把变量翻译成 config.h 里的 #define / #undef
-        ↓
-main.cc 用 #ifdef USE_MYMATH 做编译期分支
-        ↓
-if(USE_MYMATH) 决定链接哪个库
-```
+
+下一节将加入安装规则和 CTest 测试。

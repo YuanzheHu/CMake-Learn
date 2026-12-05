@@ -1,16 +1,26 @@
 # Demo1：单个源文件
 
-> 最简单的 CMake 项目：只有一个 `main.cc`，演示 CMake 最基础的三个命令。
+> 从一个最小的 C++ 程序开始，理解 CMake 的配置、构建和运行流程。
 
-## 目录结构
+## 1. 本节要解决的问题
 
-```
+如果项目只有一个源文件，如何用 CMake 把它构建成可执行程序？
+
+本节结束后，你应该能够：
+
+- 看懂 `CMakeLists.txt`；
+- 区分配置和编译；
+- 使用 out-of-source build 保存构建产物。
+
+## 2. 项目结构与完整代码
+
+```text
 Demo1/
 ├── CMakeLists.txt
 └── main.cc
 ```
 
-## CMakeLists.txt
+项目的 [CMakeLists.txt](CMakeLists.txt)：
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
@@ -20,41 +30,54 @@ project(Demo1 LANGUAGES CXX)
 add_executable(Demo main.cc)
 ```
 
-## 逐条讲解
+[main.cc](main.cc) 接收两个参数，计算底数的整数次幂。
 
-1. `cmake_minimum_required(VERSION 3.16)`
-   声明运行本项目所需的 **CMake 最低版本**。版本不够高时 CMake 会直接报错。现代项目建议写 3.16+（能使用 target-based 写法）。
+## 3. 关键变化与实现原理
 
-2. `project(Demo1 LANGUAGES CXX)`
-   - 第一个参数 `Demo1` 是**项目名称**；
-   - `LANGUAGES CXX` 显式声明只用 C++，CMake 就不会再去探测 C 等其他语言，配置更快、更干净。
-   - 该命令还会自动生成 `PROJECT_NAME`、`PROJECT_SOURCE_DIR`、`PROJECT_BINARY_DIR` 等变量。
+- `cmake_minimum_required()` 声明最低 CMake 版本；
+- `project()` 创建项目并声明使用 C++；
+- `add_executable()` 创建名为 `Demo` 的可执行目标；
+- `cmake -S . -B build` 负责配置；
+- `cmake --build build` 根据配置结果编译目标。
 
-3. `add_executable(Demo main.cc)`
-   把 `main.cc` 编译成一个名为 `Demo` 的**可执行文件**。第一个参数是目标名，后面是源文件列表。
+这里的核心对象是 `Demo` 这个 target，而不是某个手写的 Makefile。
 
-## 构建与运行
+## 4. 构建、运行与观察
 
-在 `Demo1/` 目录下，依次执行：
+在 `Demo1/` 目录下执行：
 
 ```sh
-# 1. 配置（生成 build/ 目录）
 cmake -S . -B build
-
-# 2. 编译（生成可执行文件 build/Demo）
 cmake --build build
-
-# 3. 运行（计算 2 的 10 次方）
 ./build/Demo 2 10
 ```
 
-> 推荐 out-of-source 构建：产物都进 `build/`，源码目录保持干净。旧教程的 `cmake .`（in-source 构建）会把产物和源码混在一起，现代实践统一用 `-S . -B build`。
+预期输出：
 
-## 命令行参数说明
-
-`main.cc` 里通过 `argc`/`argv` 接收两个参数：
-
-```sh
-./build/Demo <base> <exponent>   # 计算 base 的 exponent 次方
-./build/Demo 5 4                 # 5 ^ 4 is 625
+```text
+2 ^ 10 is 1024
 ```
+
+构建完成后，可执行文件位于 `build/Demo`，源码目录不会被 CMake 生成的中间文件污染。
+
+## 5. 常见问题与本节边界
+
+### 为什么不直接执行 `cmake .`？
+
+`cmake .` 会把构建文件放到源码目录中。这里使用 `-S` 和 `-B`，把源码目录和构建目录分开。
+
+本节还没有讨论：
+
+- 多个源文件；
+- 静态库和动态库；
+- 测试、安装和打包。
+
+## 6. 小结与下一步
+
+本节的核心是：
+
+```text
+CMakeLists.txt → 配置 → 构建 → 可执行文件
+```
+
+下一节将把程序拆成多个源文件，并观察多个源文件如何属于同一个目标。
