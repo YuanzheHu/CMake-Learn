@@ -1,8 +1,8 @@
 # CMake 最低版本号要求
 cmake_minimum_required(VERSION 3.16)
 
-# 项目信息：用 VERSION 声明版本，CMake 会自动生成 PROJECT_VERSION_MAJOR/MINOR
-project(Demo7 VERSION 1.0 LANGUAGES CXX)
+# 项目信息
+project(Demo7 LANGUAGES CXX)
 
 # 检查系统是否支持 pow 函数
 include(CheckFunctionExists)
@@ -18,6 +18,7 @@ configure_file(
 add_executable(Demo main.cc)
 target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
 
+# 系统没有 pow 时才使用自带的 MathFunctions 库
 if(NOT HAVE_POW)
     add_subdirectory(math)
     target_link_libraries(Demo PRIVATE MathFunctions)

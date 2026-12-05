@@ -48,7 +48,7 @@ add_executable(Demo ${DIR_SRCS})
 
 显式列出的好处是：**构建目标对读者一目了然**，新增文件时显式加一行即可。源文件很多时，更现代的做法是用 `target_sources()` 或在子目录用 `add_library`（见 Demo3）。
 
-## 要敲的命令
+## 构建与运行
 
 在 `Demo2/` 目录下，依次执行：
 

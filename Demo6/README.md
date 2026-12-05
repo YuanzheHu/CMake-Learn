@@ -1,6 +1,6 @@
-# Demo6：添加环境检查
+# Demo6：安装和测试
 
-> 用 `check_function_exists` 探测系统是否自带 `pow` 函数：有就用系统库，没有就用自带的 `power` 实现。这是「让构建过程适配不同平台」的典型手法。
+> 在 Demo5 的基础上加入两条命令：`install` 定制安装规则、`enable_testing` + `add_test` 添加自动化测试（CTest）。
 
 ## 目录结构
 
@@ -15,69 +15,79 @@ Demo6/
     └── MathFunctions.h
 ```
 
-## CMakeLists.txt（核心部分）
+## CMakeLists.txt（新增部分）
 
 ```cmake
-cmake_minimum_required(VERSION 3.16)
+# ---- 安装规则 ----
+install(TARGETS Demo DESTINATION bin)
+install(FILES "${PROJECT_BINARY_DIR}/config.h" DESTINATION include)
 
-project(Demo6 LANGUAGES CXX)
+# ---- 测试 ----
+enable_testing()
 
-# 检查系统是否支持 pow 函数
-include(CheckFunctionExists)
-check_function_exists(pow HAVE_POW)
+# 测试程序是否成功运行
+add_test(NAME test_run COMMAND Demo 5 2)
 
-# 加入配置头文件
-configure_file(
-    "${PROJECT_SOURCE_DIR}/config.h.in"
-    "${PROJECT_BINARY_DIR}/config.h"
-)
+# 测试帮助信息是否能正常提示
+add_test(NAME test_usage COMMAND Demo)
+set_tests_properties(test_usage
+    PROPERTIES PASS_REGULAR_EXPRESSION "Usage: .* base exponent")
 
-add_executable(Demo main.cc)
-target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
+# 定义一个函数，简化测试用例的编写
+function(do_test arg1 arg2 result)
+    add_test(NAME test_${arg1}_${arg2} COMMAND Demo ${arg1} ${arg2})
+    set_tests_properties(test_${arg1}_${arg2}
+        PROPERTIES PASS_REGULAR_EXPRESSION ${result})
+endfunction()
 
-# 系统没有 pow 时才使用自带的 MathFunctions 库
-if(NOT HAVE_POW)
-    add_subdirectory(math)
-    target_link_libraries(Demo PRIVATE MathFunctions)
-endif()
+do_test(5 2 "is 25")
+do_test(10 5 "is 100000")
+do_test(2 10 "is 1024")
 ```
 
-（`install` / `test` 部分沿用 Demo5，此处略去。）
+## math/CMakeLists.txt（新增部分）
 
-## config.h.in
-
-```
-// does the platform provide pow function?
-#cmakedefine HAVE_POW
+```cmake
+install(TARGETS MathFunctions DESTINATION lib)
+install(FILES MathFunctions.h DESTINATION include)
 ```
 
 ## 逐条讲解
 
-1. `include(CheckFunctionExists)`
-   加载 CMake 内置的 `CheckFunctionExists` 模块，它提供 `check_function_exists` 命令。
+### 一、安装规则 `install`
 
-   > 旧教程写的是 `include(${CMAKE_ROOT}/Modules/CheckFunctionExists.cmake)`（写死全路径）。现代写法直接 `include(CheckFunctionExists)`，CMake 会去模块路径里找，更简洁、可移植。
+- `install(TARGETS Demo DESTINATION bin)`：把可执行文件 `Demo` 安装到 `<prefix>/bin`。
+- `install(FILES ... DESTINATION include)`：把 `config.h`、`MathFunctions.h` 安装到 `<prefix>/include`。
+- `install(TARGETS MathFunctions DESTINATION lib)`：把静态库安装到 `<prefix>/lib`。
 
-2. `check_function_exists(pow HAVE_POW)`
-   主要在**链接阶段**检测：当前工具链能不能找到名为 `pow` 的函数符号？结果存进变量 `HAVE_POW`（`TRUE` 或空/FALSE）。它不等同于完整验证：头文件是否提供了正确声明、调用是否符合当前 C++ 环境，以及运行时是否能加载所需动态库。
+`DESTINATION` 是**相对路径**，真正的根目录由变量 `CMAKE_INSTALL_PREFIX` 决定。本 Demo 已在 [CMakeLists.txt](CMakeLists.txt) 里把安装根目录设为项目下的 `install/`（CMake 默认本是 `/usr/local`，改成项目内目录是为了练习时不污染系统）。也可在命令行手动覆盖：
 
-   ⚠️ 这个命令必须放在 `configure_file` **之前**——因为 `config.h.in` 里的 `#cmakedefine HAVE_POW` 依赖它，原理同 Demo4 的 option 顺序坑。
+```sh
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/your/path
+cmake --install build            # 等价于旧的 make install
+```
 
-3. `if(NOT HAVE_POW)`
-   CMake 条件判断：`NOT` 取反。只有系统**没有** `pow` 时，才构建 `math/` 并链接自带的 `MathFunctions`。反过来，有 `pow` 时就走平台数学库或运行库。macOS 通常由系统运行库提供；Linux 上常见位于 `libm`，是否需要显式 `-lm` 取决于检测方式和工具链。
+> 注意：现代写法把库装到 `lib`（而非旧教程里的 `bin`），头文件装到 `include`，符合惯例。
 
-4. `#cmakedefine HAVE_POW` + `#ifdef HAVE_POW`（见 [main.cc](main.cc)）
-   把 CMake 的检测结果翻译成 C 宏，源码据此选择 `pow()` 或 `power()`。注意这里的语义与 Demo4 相反：`HAVE_POW` 为真时用标准库。
+### 二、测试 `enable_testing` + `add_test`
 
-## 与 Demo4 的区别
+- `enable_testing()`：为当前目录及其子目录启用 CTest 测试。
+- `add_test(NAME test_run COMMAND Demo 5 2)`：注册一个测试，名字 `test_run`，执行命令 `Demo 5 2`。没有额外测试属性时，测试通常要求程序返回码为 0。
+- `set_tests_properties(... PASS_REGULAR_EXPRESSION "Usage: .* base exponent")`：额外要求程序输出匹配给定的正则。
 
-| | Demo4 | Demo6 |
-|---|---|---|
-| 决策依据 | 用户手动 `option` 开关 | 自动探测系统环境 |
-| 变量 | `USE_MYMATH` | `HAVE_POW` |
-| 有 pow 时 | 需要 `-DUSE_MYMATH=OFF` 才用标准库 | 自动用标准库，无需手工干预 |
+`test_usage` 是一个特殊例子：程序没有参数时会返回非零值，但这是预期行为；`PASS_REGULAR_EXPRESSION` 用来检查它是否输出了正确的用法提示。这里要区分“程序按预期报告错误”和“测试本身失败”。
 
-## 要敲的命令
+运行测试：
+
+```sh
+ctest --test-dir build
+```
+
+### 三、用函数封装重复测试
+
+三个 `do_test(...)` 用例写法相同，只有参数不同，于是用 `function(do_test ...)` 封装。注意本仓库用的是 **`function`**（旧教程原文是 `macro`）：`function` 有自己的作用域，不会污染外部变量，比 `macro`（纯文本替换、共享调用者作用域）更安全，是现代推荐写法。
+
+## 构建与运行
 
 在 `Demo6/` 目录下，依次执行：
 
@@ -89,6 +99,21 @@ cmake -S . -B build
 cmake --build build
 
 # 3. 运行
-./build/Demo 2 10
-# 多数 Linux/macOS 上输出：Now we use the standard library.  2 ^ 10 is 1024
+./build/Demo 2 10      # Now we use our own Math library.  2 ^ 10 is 1024
+
+# 4. 运行测试
+ctest --test-dir build
+
+# 5. 安装（装到 Demo6/install/）
+cmake --install build
+```
+
+测试结果（示例）：
+
+```
+Running tests...
+    Start 1: test_run
+1/5 Test #1: test_run ............   Passed    0.00 sec
+...
+100% tests passed, 0 tests failed out of 5
 ```

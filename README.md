@@ -15,11 +15,12 @@ CMake 是一个跨平台的构建系统生成器：用平台无关的 `CMakeList
 | [Demo1](Demo1) | 单个源文件 | [README](Demo1/README.md) |
 | [Demo2](Demo2) | 同一目录，多个源文件 | [README](Demo2/README.md) |
 | [Demo3](Demo3) | 多个目录 + 静态库（target-based、可见性） | [README](Demo3/README.md) |
-| [Demo4](Demo4) | 自定义编译选项（option / configure_file） | [README](Demo4/README.md) |
-| [Demo5](Demo5) | 安装与测试（install / CTest） | [README](Demo5/README.md) |
-| [Demo6](Demo6) | 添加环境检查（check_function_exists） | [README](Demo6/README.md) |
-| [Demo7](Demo7) | 添加版本号（project VERSION） | [README](Demo7/README.md) |
-| [Demo8](Demo8) | 生成安装包（CPack） | [README](Demo8/README.md) |
+| [Demo4](Demo4) | 动态库（SHARED） | [README](Demo4/README.md) |
+| [Demo5](Demo5) | 自定义编译选项（option / configure_file） | [README](Demo5/README.md) |
+| [Demo6](Demo6) | 安装与测试（install / CTest） | [README](Demo6/README.md) |
+| [Demo7](Demo7) | 添加环境检查（check_function_exists） | [README](Demo7/README.md) |
+| [Demo8](Demo8) | 添加版本号（project VERSION） | [README](Demo8/README.md) |
+| [Demo9](Demo9) | 生成安装包（CPack） | [README](Demo9/README.md) |
 
 📖 命令速查表：[cmake-cheatsheet.md](cmake-cheatsheet.md)
 

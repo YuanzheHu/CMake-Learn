@@ -1,6 +1,6 @@
-# Demo7：添加版本号
+# Demo7：添加环境检查
 
-> 给项目声明版本号，并通过配置头文件把版本信息传进代码，让程序运行时能打印自己的版本。
+> 用 `check_function_exists` 探测系统是否自带 `pow` 函数：有就用系统库，没有就用自带的 `power` 实现。这是「让构建过程适配不同平台」的典型手法。
 
 ## 目录结构
 
@@ -18,67 +18,66 @@ Demo7/
 ## CMakeLists.txt（核心部分）
 
 ```cmake
-# 项目信息：用 VERSION 声明版本，CMake 会自动生成 PROJECT_VERSION_MAJOR/MINOR
-project(Demo7 VERSION 1.0 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.16)
+
+project(Demo7 LANGUAGES CXX)
+
+# 检查系统是否支持 pow 函数
+include(CheckFunctionExists)
+check_function_exists(pow HAVE_POW)
+
+# 加入配置头文件
+configure_file(
+    "${PROJECT_SOURCE_DIR}/config.h.in"
+    "${PROJECT_BINARY_DIR}/config.h"
+)
+
+add_executable(Demo main.cc)
+target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
+
+# 系统没有 pow 时才使用自带的 MathFunctions 库
+if(NOT HAVE_POW)
+    add_subdirectory(math)
+    target_link_libraries(Demo PRIVATE MathFunctions)
+endif()
 ```
 
-（环境检查、`configure_file`、`install`、`test` 均沿用 Demo5/Demo6，此处略去。）
+（`install` / `test` 部分沿用 Demo5，此处略去。）
 
 ## config.h.in
 
 ```
-// the configured options and settings for Tutorial
-#define Demo_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
-#define Demo_VERSION_MINOR @PROJECT_VERSION_MINOR@
-
 // does the platform provide pow function?
 #cmakedefine HAVE_POW
 ```
 
 ## 逐条讲解
 
-1. `project(Demo7 VERSION 1.0 ...)`
-   在 `project` 命令里直接声明版本号 `1.0`。CMake 会自动拆解并生成一组变量：
+1. `include(CheckFunctionExists)`
+   加载 CMake 内置的 `CheckFunctionExists` 模块，它提供 `check_function_exists` 命令。
 
-   | 自动变量 | 值 |
-   |---|---|
-   | `PROJECT_VERSION` | `1.0` |
-   | `PROJECT_VERSION_MAJOR` | `1` |
-   | `PROJECT_VERSION_MINOR` | `0` |
-   | `PROJECT_VERSION_PATCH` | (空) |
+   > 旧教程写的是 `include(${CMAKE_ROOT}/Modules/CheckFunctionExists.cmake)`（写死全路径）。现代写法直接 `include(CheckFunctionExists)`，CMake 会去模块路径里找，更简洁、可移植。
 
-   这比旧教程手动 `set(Demo_VERSION_MAJOR 1)` 更规范——版本信息集中管理，且 CMake 会顺带设置 `PROJECT_VERSION_*` 供后续（如 CPack，见 Demo8）直接复用。
+2. `check_function_exists(pow HAVE_POW)`
+   主要在**链接阶段**检测：当前工具链能不能找到名为 `pow` 的函数符号？结果存进变量 `HAVE_POW`（`TRUE` 或空/FALSE）。它不等同于完整验证：头文件是否提供了正确声明、调用是否符合当前 C++ 环境，以及运行时是否能加载所需动态库。
 
-2. `@PROJECT_VERSION_MAJOR@` / `@PROJECT_VERSION_MINOR@`
-   这是 `configure_file` 的**变量替换**语法：把 `@...@` 包起来的内容替换成 CMake 变量的值。与 Demo4 的 `#cmakedefine`（开关→宏）不同，这里是把**具体值**塞进 `#define`。
+   ⚠️ 这个命令必须放在 `configure_file` **之前**——因为 `config.h.in` 里的 `#cmakedefine HAVE_POW` 依赖它，原理同 Demo5 的 option 顺序坑。
 
-   生成后的 `build/config.h` 里会是：
+3. `if(NOT HAVE_POW)`
+   CMake 条件判断：`NOT` 取反。只有系统**没有** `pow` 时，才构建 `math/` 并链接自带的 `MathFunctions`。反过来，有 `pow` 时就走平台数学库或运行库。macOS 通常由系统运行库提供；Linux 上常见位于 `libm`，是否需要显式 `-lm` 取决于检测方式和工具链。
 
-   ```c
-   #define Demo_VERSION_MAJOR 1
-   #define Demo_VERSION_MINOR 0
-   ```
+4. `#cmakedefine HAVE_POW` + `#ifdef HAVE_POW`（见 [main.cc](main.cc)）
+   把 CMake 的检测结果翻译成 C 宏，源码据此选择 `pow()` 或 `power()`。注意这里的语义与 Demo5 相反：`HAVE_POW` 为真时用平台数学函数。
 
-3. 在代码中使用（见 [main.cc](main.cc)）
+## 与 Demo5 的区别
 
-   ```c
-   printf("%s Version %d.%d\n",
-       argv[0], Demo_VERSION_MAJOR, Demo_VERSION_MINOR);
-   ```
-
-   于是运行 `./Demo` 不带参数时，会先打印版本号再打印用法提示。
-
-## 两种替换语法小结
-
-`configure_file` 的模板里，常用三种占位符：
-
-| 语法 | 作用 | 生成结果举例 |
+| | Demo5 | Demo7 |
 |---|---|---|
-| `#cmakedefine VAR` | 按变量真假输出宏 | `#define VAR` 或 `/* #undef VAR */` |
-| `@VAR@` | 文本替换成变量值 | 变量为 `1` → 输出 `1` |
-| `#cmakedefine01 VAR` | 总是输出带值宏 | `#define VAR 1` 或 `#define VAR 0` |
+| 决策依据 | 用户手动 `option` 开关 | 自动探测系统环境 |
+| 变量 | `USE_MYMATH` | `HAVE_POW` |
+| 有 pow 时 | 需要 `-DUSE_MYMATH=OFF` 才用标准库 | 自动用标准库，无需手工干预 |
 
-## 要敲的命令
+## 构建与运行
 
 在 `Demo7/` 目录下，依次执行：
 
@@ -89,9 +88,7 @@ cmake -S . -B build
 # 2. 编译
 cmake --build build
 
-# 3. 运行（不带参数：打印版本号 + 用法提示）
-./build/Demo              # ./Demo Version 1.0   Usage: ./Demo base exponent
-
-# 4. 运行（带参数：计算结果）
-./build/Demo 2 10         # 2 ^ 10 is 1024
+# 3. 运行
+./build/Demo 2 10
+# 多数 Linux/macOS 上输出：Now we use the standard library.  2 ^ 10 is 1024
 ```

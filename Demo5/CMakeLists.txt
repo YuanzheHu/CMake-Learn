@@ -4,16 +4,12 @@ cmake_minimum_required(VERSION 3.16)
 # 项目信息
 project(Demo5 LANGUAGES CXX)
 
-# 安装根目录默认指向 /usr/local，这里改到本项目下的 install/，避免污染系统目录
-# 只在用户没有显式指定 -DCMAKE_INSTALL_PREFIX=... 时才生效
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
-    set(CMAKE_INSTALL_PREFIX "${PROJECT_SOURCE_DIR}/install" CACHE PATH "安装根目录" FORCE)
-endif()
-
-# 是否使用自带的 MathFunctions 库（先于 configure_file 定义）
+# 是否使用自带的 MathFunctions 库
+# 注意：option 必须先于 configure_file，否则 configure_file 里的
+# #cmakedefine 读不到 USE_MYMATH 的值，永远生成 #undef
 option(USE_MYMATH "Use provided math implementation" ON)
 
-# 加入配置头文件
+# 加入配置头文件：由 config.h.in 生成 config.h 到二进制目录
 configure_file(
     "${PROJECT_SOURCE_DIR}/config.h.in"
     "${PROJECT_BINARY_DIR}/config.h"
@@ -21,35 +17,18 @@ configure_file(
 
 # 指定生成目标
 add_executable(Demo main.cc)
+
+# 让 main.cc 能找到生成的 config.h（位于二进制目录）
 target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
 
+# 根据选项决定链接哪个库
 if(USE_MYMATH)
     add_subdirectory(math)
     target_link_libraries(Demo PRIVATE MathFunctions)
+else()
+    # 使用平台提供的 pow。Linux 常见需要链接数学库 m；
+    # Windows 不应无条件链接名为 m 的库。
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(Demo PRIVATE m)
+    endif()
 endif()
-
-# ---- 安装规则 ----
-install(TARGETS Demo DESTINATION bin)
-install(FILES "${PROJECT_BINARY_DIR}/config.h" DESTINATION include)
-
-# ---- 测试 ----
-enable_testing()
-
-# 测试程序是否成功运行
-add_test(NAME test_run COMMAND Demo 5 2)
-
-# 测试帮助信息是否能正常提示
-add_test(NAME test_usage COMMAND Demo)
-set_tests_properties(test_usage
-    PROPERTIES PASS_REGULAR_EXPRESSION "Usage: .* base exponent")
-
-# 定义一个函数，简化测试用例的编写
-function(do_test arg1 arg2 result)
-    add_test(NAME test_${arg1}_${arg2} COMMAND Demo ${arg1} ${arg2})
-    set_tests_properties(test_${arg1}_${arg2}
-        PROPERTIES PASS_REGULAR_EXPRESSION ${result})
-endfunction()
-
-do_test(5 2 "is 25")
-do_test(10 5 "is 100000")
-do_test(2 10 "is 1024")

@@ -33,7 +33,7 @@ add_executable(Demo main.cc)
 3. `add_executable(Demo main.cc)`
    把 `main.cc` 编译成一个名为 `Demo` 的**可执行文件**。第一个参数是目标名，后面是源文件列表。
 
-## 要敲的命令
+## 构建与运行
 
 在 `Demo1/` 目录下，依次执行：
 
@@ -55,6 +55,6 @@ cmake --build build
 `main.cc` 里通过 `argc`/`argv` 接收两个参数：
 
 ```sh
-./Demo <base> <exponent>   # 计算 base 的 exponent 次方
-./Demo 5 4                 # 5 ^ 4 is 625
+./build/Demo <base> <exponent>   # 计算 base 的 exponent 次方
+./build/Demo 5 4                 # 5 ^ 4 is 625
 ```

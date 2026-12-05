@@ -1,13 +1,43 @@
-# Demo4：自定义编译选项
+# Demo4：动态库
 
-> 用 `option` 定义开关、`configure_file` 生成配置头文件、`if/else` 控制构建分支，让同一个项目可以在「自带库」和「系统标准库」之间切换。
+> 在静态库的基础上构建动态库，理解编译、链接和运行时加载之间的区别。
+
+## 1. 本节要解决的问题
+
+Demo3 已经把 `MathFunctions` 编译成静态库。本节继续使用相同的代码，但把它改成动态库：
+
+```text
+MathFunctions.cc → 动态库 MathFunctions → Demo 链接并运行
+```
+
+本节结束后，你应该能够：
+
+- 使用 `SHARED` 构建动态库；
+- 区分静态库和动态库的构建产物；
+- 理解动态库在链接阶段和运行阶段的区别；
+- 使用系统工具查看可执行文件依赖的动态库。
+
+## 2. 从上一个 Demo 到本 Demo
+
+Demo3 的核心写法是：
+
+```cmake
+add_library(MathFunctions STATIC MathFunctions.cc)
+```
+
+本节只把库类型改为：
+
+```cmake
+add_library(MathFunctions SHARED MathFunctions.cc)
+```
+
+主程序仍然通过目标名 `MathFunctions` 链接，不需要手动拼接平台相关的库文件名。
 
 ## 目录结构
 
 ```
 Demo4/
 ├── CMakeLists.txt
-├── config.h.in
 ├── main.cc
 └── math/
     ├── CMakeLists.txt
@@ -15,111 +45,166 @@ Demo4/
     └── MathFunctions.h
 ```
 
-## CMakeLists.txt
+## 根目录 CMakeLists.txt
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
 
 project(Demo4 LANGUAGES CXX)
 
-# 是否使用自带的 MathFunctions 库
-# 注意：option 必须先于 configure_file，否则 configure_file 里的
-# #cmakedefine 读不到 USE_MYMATH 的值，永远生成 #undef
-option(USE_MYMATH "Use provided math implementation" ON)
-
-# 加入配置头文件：由 config.h.in 生成 config.h 到二进制目录
-configure_file(
-    "${PROJECT_SOURCE_DIR}/config.h.in"
-    "${PROJECT_BINARY_DIR}/config.h"
-)
+# 添加 math 子目录，生成 MathFunctions 库
+add_subdirectory(math)
 
 add_executable(Demo main.cc)
 
-# 让 main.cc 能找到生成的 config.h（位于二进制目录）
-target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
-
-# 根据选项决定链接哪个库
-if(USE_MYMATH)
-    add_subdirectory(math)
-    target_link_libraries(Demo PRIVATE MathFunctions)
-else()
-    # 使用平台提供的 pow。Linux 常见需要链接数学库 m；
-    # Windows 不应无条件链接名为 m 的库。
-    if(UNIX AND NOT APPLE)
-        target_link_libraries(Demo PRIVATE m)
-    endif()
-endif()
+# 链接 MathFunctions 库
+# PRIVATE：库的 include 路径与链接只用于构建 Demo 自身，不向外传播
+target_link_libraries(Demo PRIVATE MathFunctions)
 ```
 
-## config.h.in
+## 子目录 math/CMakeLists.txt
 
-```
-#cmakedefine USE_MYMATH
+```cmake
+# 生成动态库（显式指定 SHARED 类型）
+add_library(MathFunctions SHARED MathFunctions.cc)
+
+# 把当前目录暴露为库的 PUBLIC 头文件路径：
+# 任何链接 MathFunctions 的目标都会自动获得该 include 路径
+target_include_directories(MathFunctions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 ```
 
 ## 逐条讲解
 
-1. `option(USE_MYMATH "..." ON)`
-   创建一个 CMake 变量 `USE_MYMATH`，取值 `ON`/`OFF`，默认 `ON`。用户可在配置时用 `-DUSE_MYMATH=OFF` 覆盖。
+1. `add_subdirectory(math)`
+   告诉 CMake「去 `math/` 目录读那里的 `CMakeLists.txt` 并加入构建」。这样项目按模块拆目录，每个目录一个 `CMakeLists.txt`。子目录会被**立即处理**，所以后续的 `target_link_libraries(Demo ... MathFunctions)` 时，`MathFunctions` 目标已经存在。
 
-2. `configure_file(in out)`
-   把模板 `config.h.in` 复制生成到 `build/config.h`，并把其中的 CMake 变量替换成实际值。**生成的文件永远进 `build/`，源码目录保持干净**。
+2. `add_library(MathFunctions SHARED MathFunctions.cc)`
+   生成一个名为 `MathFunctions` 的**动态库**。不同平台的典型产物是：Linux 的 `.so`、macOS 的 `.dylib`、Windows 的 `.dll`。文件名由 CMake 和平台规则决定。
 
-3. `#cmakedefine USE_MYMATH`（模板里的指令）
-   这是 CMake 专用指令（不是 C 语法），根据同名 CMake 变量的真假输出：
+3. `target_include_directories(MathFunctions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")`
+   **本 Demo 的核心**：把 `math/` 目录加进 `MathFunctions` 这个库的「使用需求」。关键字 `PUBLIC` 决定该需求会**随库传播给所有链接它的人**。所以 `main.cc` 里写 `#include "MathFunctions.h"`（而非 `math/MathFunctions.h`）也能编译通过——`Demo` 链接 `MathFunctions` 时自动继承了这条 include 路径。
 
-   | 变量 `USE_MYMATH` | 生成结果 |
-   |---|---|
-   | `ON`/非空 | `#define USE_MYMATH` |
-   | `OFF`/未定义 | `/* #undef USE_MYMATH */` |
+4. `target_link_libraries(Demo PRIVATE MathFunctions)`
+   `Demo` 链接 `MathFunctions`。`PRIVATE` 表示该依赖只用于构建 `Demo` 自己，不再向外传播。
 
-   于是 CMake 变量被翻译成 C 宏，打通了「构建期」和「编译期」。
+## 可见性关键字：PRIVATE / PUBLIC / INTERFACE
 
-4. `target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")`
-   因为 `config.h` 生成在 `build/`，必须把 `build/` 加进 `Demo` 的头文件搜索路径，否则 `#include <config.h>` 找不到。
+这是现代 CMake 最核心的心智模型，同时适用于 `target_include_directories`、`target_link_libraries`、`target_compile_definitions` 等命令：
 
-5. `if(USE_MYMATH) / else() / endif()`
-   CMake 的条件分支：`ON` 时构建 `math/` 并链接自带库；`OFF` 时使用平台提供的 `pow`。Linux 常见需要额外链接数学库 `m`，而 Windows 不应无条件链接名为 `m` 的库。
+| 关键字 | 用于构建自己 | 传播给依赖者 | 典型场景 |
+|---|---|---|---|
+| `PRIVATE` | ✅ | ❌ | 只在 `.cc` 内部用到，不对外暴露 |
+| `PUBLIC` | ✅ | ✅ | 库的对外接口（头文件里被 include） |
+| `INTERFACE` | ❌ | ✅ | 纯头文件库（header-only） |
 
-6. C/C++ 侧的 `#ifdef USE_MYMATH`（见 [main.cc](main.cc)）
-   根据宏是否存在，选择调用自带的 `power()` 还是标准库 `pow()`。
+本 Demo 正好是两个典型搭配：`MathFunctions` 用 `PUBLIC`（它的头文件是对外接口），`Demo` 用 `PRIVATE`（它只是「使用」库，不再转手）。
 
-## ⚠️ 关键顺序：option 必须在 configure_file 之前
+## 动态库涉及三个阶段
 
-CMake 是**顺序执行**的脚本。`configure_file` 在**执行到它的那一刻**就读取变量并生成文件，不会「等变量齐了再生成」。若把 `option()` 放后面，执行到 `configure_file` 时 `USE_MYMATH` 尚未定义，会被当作假，永远生成 `/* #undef USE_MYMATH */`——即使命令行传了 `-DUSE_MYMATH=ON` 也无效。
+```text
+编译 MathFunctions.cc
+        ↓
+生成动态库
+        ↓
+编译 main.cc
+        ↓
+链接 Demo 和动态库
+        ↓
+运行时加载动态库
+```
 
-## 要敲的命令
+静态库通常在链接阶段把需要的代码放入可执行文件；动态库则让可执行文件保留对外部库的运行时依赖。因此，“链接成功”不一定代表运行时一定能找到动态库。
+
+## 关于 `lib` 前缀和平台产物
+
+写 CMake 时始终用**逻辑名** `MathFunctions`，而磁盘上的文件是 `libMathFunctions.a`。这个 `lib` 前缀来自 **Unix 平台的库命名约定**（链接器用 `-l<名字>` 查找 `lib<名字>.a` / `lib<名字>.so`），由 CMake 按平台自动拼上：
+
+```
+最终文件名 = 平台前缀 + target名 + 平台后缀
+```
+
+好处是跨平台：CMake 会根据当前平台生成对应的动态库文件，一行 CMake 都不用改。
+
+## 查看动态库依赖
+
+macOS：
+
+```sh
+otool -L build/Demo
+```
+
+Linux：
+
+```sh
+ldd build/Demo
+```
+
+Windows 可以使用：
+
+```powershell
+dumpbin /DEPENDENTS build\Demo.exe
+```
+
+## 安装动态库
+
+本 Demo 使用 `RUNTIME`、`LIBRARY` 和 `ARCHIVE` 区分不同类型的安装产物：
+
+```sh
+cmake --install build --prefix "$PWD/stage"
+```
+
+预期安装结果类似：
+
+```text
+stage/bin/Demo
+stage/lib/libMathFunctions.dylib   # macOS
+stage/include/MathFunctions.h
+```
+
+Linux 和 Windows 的文件名会根据平台不同而变化。
+
+## 本节的边界
+
+本节已经验证：
+
+- CMake 可以构建动态库；
+- 主程序可以链接动态库；
+- 动态库可以在开发构建目录中被程序加载；
+- 动态库可以通过基础安装规则安装。
+
+本节还没有讨论：
+
+- RPATH 和运行时搜索路径的详细配置；
+- Windows DLL 导出宏；
+- ABI 兼容性；
+- 通过 `find_package()` 使用安装后的库。
+
+## 小结
+
+```text
+STATIC 改为 SHARED
+        ↓
+构建产物从静态库变成动态库
+        ↓
+程序除了链接库，还需要在运行时找到库
+```
+
+下一节将在此基础上介绍如何通过 `option()` 和 `configure_file()` 控制构建分支。
+
+## 构建与运行
 
 在 `Demo4/` 目录下，依次执行：
 
-**模式一：使用自带库（默认，`USE_MYMATH=ON`）**
-
 ```sh
+# 1. 配置
 cmake -S . -B build
+
+# 2. 编译
 cmake --build build
-./build/Demo 2 10      # "Now we use our own Math library."  2 ^ 10 is 1024
-```
 
-**模式二：使用标准库（`USE_MYMATH=OFF`）**
+# 3. 运行（计算 2 的 10 次方）
+./build/Demo 2 10          # 输出 2 ^ 10 is 1024
 
-```sh
-cmake -S . -B build-off -DUSE_MYMATH=OFF
-cmake --build build-off
-./build-off/Demo 2 10  # "Now we use the standard library."  2 ^ 10 is 1024
-```
-
-两种模式生成的 `build/config.h` / `build-off/config.h` 分别为 `#define USE_MYMATH` 和 `/* #undef USE_MYMATH */`。
-
-## 完整心智模型
-
-```
-cmake -DUSE_MYMATH=OFF
-        ↓
-option() 定义 CMake 变量 USE_MYMATH
-        ↓
-configure_file() 把变量翻译成 config.h 里的 #define / #undef
-        ↓
-main.cc 用 #ifdef USE_MYMATH 做编译期分支
-        ↓
-if(USE_MYMATH) 决定链接哪个库
+# 4. （可选）清理构建目录，从头再来
+cmake -E rm -rf build
 ```

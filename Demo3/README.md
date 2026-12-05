@@ -78,7 +78,7 @@ target_include_directories(MathFunctions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 好处是跨平台：挪到 Windows 会自动变成 `MathFunctions.lib`，一行 CMake 都不用改。
 
-## 要敲的命令
+## 构建与运行
 
 在 `Demo3/` 目录下，依次执行：
 

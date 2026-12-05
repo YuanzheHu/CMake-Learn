@@ -1,6 +1,6 @@
-# Demo5：安装和测试
+# Demo5：自定义编译选项
 
-> 在 Demo4 的基础上加入两条命令：`install` 定制安装规则、`enable_testing` + `add_test` 添加自动化测试（CTest）。
+> 用 `option` 定义开关、`configure_file` 生成配置头文件、`if/else` 控制构建分支，让同一个项目可以在「自带库」和「系统标准库」之间切换。
 
 ## 目录结构
 
@@ -15,105 +15,111 @@ Demo5/
     └── MathFunctions.h
 ```
 
-## CMakeLists.txt（新增部分）
+## CMakeLists.txt
 
 ```cmake
-# ---- 安装规则 ----
-install(TARGETS Demo DESTINATION bin)
-install(FILES "${PROJECT_BINARY_DIR}/config.h" DESTINATION include)
+cmake_minimum_required(VERSION 3.16)
 
-# ---- 测试 ----
-enable_testing()
+project(Demo5 LANGUAGES CXX)
 
-# 测试程序是否成功运行
-add_test(NAME test_run COMMAND Demo 5 2)
+# 是否使用自带的 MathFunctions 库
+# 注意：option 必须先于 configure_file，否则 configure_file 里的
+# #cmakedefine 读不到 USE_MYMATH 的值，永远生成 #undef
+option(USE_MYMATH "Use provided math implementation" ON)
 
-# 测试帮助信息是否能正常提示
-add_test(NAME test_usage COMMAND Demo)
-set_tests_properties(test_usage
-    PROPERTIES PASS_REGULAR_EXPRESSION "Usage: .* base exponent")
+# 加入配置头文件：由 config.h.in 生成 config.h 到二进制目录
+configure_file(
+    "${PROJECT_SOURCE_DIR}/config.h.in"
+    "${PROJECT_BINARY_DIR}/config.h"
+)
 
-# 定义一个函数，简化测试用例的编写
-function(do_test arg1 arg2 result)
-    add_test(NAME test_${arg1}_${arg2} COMMAND Demo ${arg1} ${arg2})
-    set_tests_properties(test_${arg1}_${arg2}
-        PROPERTIES PASS_REGULAR_EXPRESSION ${result})
-endfunction()
+add_executable(Demo main.cc)
 
-do_test(5 2 "is 25")
-do_test(10 5 "is 100000")
-do_test(2 10 "is 1024")
+# 让 main.cc 能找到生成的 config.h（位于二进制目录）
+target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
+
+# 根据选项决定链接哪个库
+if(USE_MYMATH)
+    add_subdirectory(math)
+    target_link_libraries(Demo PRIVATE MathFunctions)
+else()
+    # 使用平台提供的 pow。Linux 常见需要链接数学库 m；
+    # Windows 不应无条件链接名为 m 的库。
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(Demo PRIVATE m)
+    endif()
+endif()
 ```
 
-## math/CMakeLists.txt（新增部分）
+## config.h.in
 
-```cmake
-install(TARGETS MathFunctions DESTINATION lib)
-install(FILES MathFunctions.h DESTINATION include)
+```
+#cmakedefine USE_MYMATH
 ```
 
 ## 逐条讲解
 
-### 一、安装规则 `install`
+1. `option(USE_MYMATH "..." ON)`
+   创建一个 CMake 变量 `USE_MYMATH`，取值 `ON`/`OFF`，默认 `ON`。用户可在配置时用 `-DUSE_MYMATH=OFF` 覆盖。
 
-- `install(TARGETS Demo DESTINATION bin)`：把可执行文件 `Demo` 安装到 `<prefix>/bin`。
-- `install(FILES ... DESTINATION include)`：把 `config.h`、`MathFunctions.h` 安装到 `<prefix>/include`。
-- `install(TARGETS MathFunctions DESTINATION lib)`：把静态库安装到 `<prefix>/lib`。
+2. `configure_file(in out)`
+   把模板 `config.h.in` 复制生成到 `build/config.h`，并把其中的 CMake 变量替换成实际值。**生成的文件永远进 `build/`，源码目录保持干净**。
 
-`DESTINATION` 是**相对路径**，真正的根目录由变量 `CMAKE_INSTALL_PREFIX` 决定。本 Demo 已在 [CMakeLists.txt](CMakeLists.txt) 里把安装根目录设为项目下的 `install/`（CMake 默认本是 `/usr/local`，改成项目内目录是为了练习时不污染系统）。也可在命令行手动覆盖：
+3. `#cmakedefine USE_MYMATH`（模板里的指令）
+   这是 CMake 专用指令（不是 C 语法），根据同名 CMake 变量的真假输出：
 
-```sh
-cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/your/path
-cmake --install build            # 等价于旧的 make install
-```
+   | 变量 `USE_MYMATH` | 生成结果 |
+   |---|---|
+   | `ON`/非空 | `#define USE_MYMATH` |
+   | `OFF`/未定义 | `/* #undef USE_MYMATH */` |
 
-> 注意：现代写法把库装到 `lib`（而非旧教程里的 `bin`），头文件装到 `include`，符合惯例。
+   于是 CMake 变量被翻译成 C 宏，打通了「构建期」和「编译期」。
 
-### 二、测试 `enable_testing` + `add_test`
+4. `target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")`
+   因为 `config.h` 生成在 `build/`，必须把 `build/` 加进 `Demo` 的头文件搜索路径，否则 `#include <config.h>` 找不到。
 
-- `enable_testing()`：为当前目录及其子目录启用 CTest 测试。
-- `add_test(NAME test_run COMMAND Demo 5 2)`：注册一个测试，名字 `test_run`，执行命令 `Demo 5 2`。没有额外测试属性时，测试通常要求程序返回码为 0。
-- `set_tests_properties(... PASS_REGULAR_EXPRESSION "Usage: .* base exponent")`：额外要求程序输出匹配给定的正则。
+5. `if(USE_MYMATH) / else() / endif()`
+   CMake 的条件分支：`ON` 时构建 `math/` 并链接自带库；`OFF` 时使用平台提供的 `pow`。Linux 常见需要额外链接数学库 `m`，而 Windows 不应无条件链接名为 `m` 的库。
 
-`test_usage` 是一个特殊例子：程序没有参数时会返回非零值，但这是预期行为；`PASS_REGULAR_EXPRESSION` 用来检查它是否输出了正确的用法提示。这里要区分“程序按预期报告错误”和“测试本身失败”。
+6. C/C++ 侧的 `#ifdef USE_MYMATH`（见 [main.cc](main.cc)）
+   根据宏是否存在，选择调用自带的 `power()` 还是标准库 `pow()`。
 
-运行测试：
+## ⚠️ 关键顺序：option 必须在 configure_file 之前
 
-```sh
-cd build && ctest          # 或 cmake --build build --target test
-```
+CMake 是**顺序执行**的脚本。`configure_file` 在**执行到它的那一刻**就读取变量并生成文件，不会「等变量齐了再生成」。若把 `option()` 放后面，执行到 `configure_file` 时 `USE_MYMATH` 尚未定义，会被当作假，永远生成 `/* #undef USE_MYMATH */`——即使命令行传了 `-DUSE_MYMATH=ON` 也无效。
 
-### 三、用函数封装重复测试
-
-三个 `do_test(...)` 用例写法相同，只有参数不同，于是用 `function(do_test ...)` 封装。注意本仓库用的是 **`function`**（旧教程原文是 `macro`）：`function` 有自己的作用域，不会污染外部变量，比 `macro`（纯文本替换、共享调用者作用域）更安全，是现代推荐写法。
-
-## 要敲的命令
+## 构建与运行
 
 在 `Demo5/` 目录下，依次执行：
 
+**模式一：使用自带库（默认，`USE_MYMATH=ON`）**
+
 ```sh
-# 1. 配置
 cmake -S . -B build
-
-# 2. 编译
 cmake --build build
-
-# 3. 运行
-./build/Demo 2 10      # Now we use our own Math library.  2 ^ 10 is 1024
-
-# 4. 运行测试
-ctest --test-dir build
-
-# 5. 安装（装到 Demo5/install/）
-cmake --install build
+./build/Demo 2 10      # "Now we use our own Math library."  2 ^ 10 is 1024
 ```
 
-测试结果（示例）：
+**模式二：使用标准库（`USE_MYMATH=OFF`）**
+
+```sh
+cmake -S . -B build-off -DUSE_MYMATH=OFF
+cmake --build build-off
+./build-off/Demo 2 10  # "Now we use the standard library."  2 ^ 10 is 1024
+```
+
+两种模式生成的 `build/config.h` / `build-off/config.h` 分别为 `#define USE_MYMATH` 和 `/* #undef USE_MYMATH */`。
+
+## 完整心智模型
 
 ```
-Running tests...
-    Start 1: test_run
-1/5 Test #1: test_run ............   Passed    0.00 sec
-...
-100% tests passed, 0 tests failed out of 5
+cmake -DUSE_MYMATH=OFF
+        ↓
+option() 定义 CMake 变量 USE_MYMATH
+        ↓
+configure_file() 把变量翻译成 config.h 里的 #define / #undef
+        ↓
+main.cc 用 #ifdef USE_MYMATH 做编译期分支
+        ↓
+if(USE_MYMATH) 决定链接哪个库
 ```

@@ -43,9 +43,3 @@ endfunction()
 do_test(5 2 "is 25")
 do_test(10 5 "is 100000")
 do_test(2 10 "is 1024")
-
-# ---- 用 CPack 构建安装包 ----
-include(InstallRequiredSystemLibraries)
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/License.txt")
-set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-include(CPack)
