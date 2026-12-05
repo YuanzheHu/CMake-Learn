@@ -26,6 +26,9 @@ if(USE_MYMATH)
     add_subdirectory(math)
     target_link_libraries(Demo PRIVATE MathFunctions)
 else()
-    # 使用标准库 pow，Linux 下需链接数学库 m
-    target_link_libraries(Demo PRIVATE m)
+    # 使用平台提供的 pow。Linux 常见需要链接数学库 m；
+    # Windows 不应无条件链接名为 m 的库。
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(Demo PRIVATE m)
+    endif()
 endif()

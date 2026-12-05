@@ -27,6 +27,9 @@ compile_commands.json
 # ---- 各 Demo 生成的可执行文件（add_executable 目标名统一为 Demo）----
 Demo
 
+# ---- 本地计划 / 笔记（不入库）----
+REFACTOR_PLAN.md
+
 # ---- CPack 打包产物（Demo8 用 cpack 生成）----
 CPackConfig.cmake
 CPackSourceConfig.cmake

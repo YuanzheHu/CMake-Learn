@@ -59,12 +59,12 @@ endif()
    > 旧教程写的是 `include(${CMAKE_ROOT}/Modules/CheckFunctionExists.cmake)`（写死全路径）。现代写法直接 `include(CheckFunctionExists)`，CMake 会去模块路径里找，更简洁、可移植。
 
 2. `check_function_exists(pow HAVE_POW)`
-   在**链接阶段**检测：能不能找到 `pow` 函数？结果存进变量 `HAVE_POW`（`TRUE` 或空/FALSE）。
+   主要在**链接阶段**检测：当前工具链能不能找到名为 `pow` 的函数符号？结果存进变量 `HAVE_POW`（`TRUE` 或空/FALSE）。它不等同于完整验证：头文件是否提供了正确声明、调用是否符合当前 C++ 环境，以及运行时是否能加载所需动态库。
 
    ⚠️ 这个命令必须放在 `configure_file` **之前**——因为 `config.h.in` 里的 `#cmakedefine HAVE_POW` 依赖它，原理同 Demo4 的 option 顺序坑。
 
 3. `if(NOT HAVE_POW)`
-   CMake 条件判断：`NOT` 取反。只有系统**没有** `pow` 时，才构建 `math/` 并链接自带的 `MathFunctions`。反过来，有 `pow` 时就走标准库，不需要额外链接（macOS 上 `pow` 在 libSystem 里；Linux 上通常也在 libc/libm 中，多数平台无需显式 `-lm`）。
+   CMake 条件判断：`NOT` 取反。只有系统**没有** `pow` 时，才构建 `math/` 并链接自带的 `MathFunctions`。反过来，有 `pow` 时就走平台数学库或运行库。macOS 通常由系统运行库提供；Linux 上常见位于 `libm`，是否需要显式 `-lm` 取决于检测方式和工具链。
 
 4. `#cmakedefine HAVE_POW` + `#ifdef HAVE_POW`（见 [main.cc](main.cc)）
    把 CMake 的检测结果翻译成 C 宏，源码据此选择 `pow()` 或 `power()`。注意这里的语义与 Demo4 相反：`HAVE_POW` 为真时用标准库。

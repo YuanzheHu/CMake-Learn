@@ -75,7 +75,7 @@
 | 命令 / 变量 | 作用 |
 | --- | --- |
 | `include(InstallRequiredSystemLibraries)` | 打包时附带系统运行库 |
-| `set(CPACK_PACKAGE_VERSION_MAJOR "1")` | 设置包主版本号 |
+| `set(CPACK_PACKAGE_VERSION "1.0.0")` | 设置包的完整版本号 |
 | `set(CPACK_RESOURCE_FILE_LICENSE "License.txt")` | 设置许可证文件 |
 | `include(CPack)` | 导入 CPack，生成 `CPackConfig.cmake` |
 
@@ -109,8 +109,22 @@
 ## 9. 常用构建类型
 
 ```cmake
-set(CMAKE_BUILD_TYPE Debug)      # 调试：-g，便于 gdb
-set(CMAKE_BUILD_TYPE Release)    # 发布：-O3 -DNDEBUG
+# 单配置生成器可以在配置阶段选择构建类型
+set(CMAKE_BUILD_TYPE Debug)
 ```
 
-配置时也可传：`cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug`。
+单配置生成器可以在配置时传入：
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+```
+
+Visual Studio、Xcode 等多配置生成器通常在构建阶段选择配置：
+
+```sh
+cmake -S . -B build
+cmake --build build --config Debug
+cmake --build build --config Release
+```
+
+具体优化参数由编译器和生成器决定，不应简单假设 `Release` 一定等价于 `-O3`。

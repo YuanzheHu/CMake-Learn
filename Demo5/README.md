@@ -72,8 +72,10 @@ cmake --install build            # 等价于旧的 make install
 ### 二、测试 `enable_testing` + `add_test`
 
 - `enable_testing()`：为当前目录及其子目录启用 CTest 测试。
-- `add_test(NAME test_run COMMAND Demo 5 2)`：注册一个测试，名字 `test_run`，执行命令 `Demo 5 2`。测试通过的条件默认是**程序返回码为 0**。
-- `set_tests_properties(... PASS_REGULAR_EXPRESSION "Usage: .* base exponent")`：额外要求程序输出匹配给定的正则，两者都满足才算通过。
+- `add_test(NAME test_run COMMAND Demo 5 2)`：注册一个测试，名字 `test_run`，执行命令 `Demo 5 2`。没有额外测试属性时，测试通常要求程序返回码为 0。
+- `set_tests_properties(... PASS_REGULAR_EXPRESSION "Usage: .* base exponent")`：额外要求程序输出匹配给定的正则。
+
+`test_usage` 是一个特殊例子：程序没有参数时会返回非零值，但这是预期行为；`PASS_REGULAR_EXPRESSION` 用来检查它是否输出了正确的用法提示。这里要区分“程序按预期报告错误”和“测试本身失败”。
 
 运行测试：
 

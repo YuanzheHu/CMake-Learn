@@ -24,8 +24,7 @@ project(Demo8 VERSION 1.0 LANGUAGES CXX)   # 版本号来自 Demo7
 # ---- 用 CPack 构建安装包 ----
 include(InstallRequiredSystemLibraries)
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/License.txt")
-set(CPACK_PACKAGE_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
-set(CPACK_PACKAGE_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 include(CPack)
 ```
 
@@ -38,7 +37,7 @@ include(CPack)
 
 2. 设置 `CPACK_*` 变量
    - `CPACK_RESOURCE_FILE_LICENSE`：指定许可证文件（打包时会显示并要求用户同意）。
-   - `CPACK_PACKAGE_VERSION_MAJOR/MINOR`：包版本号。这里直接复用 `project(... VERSION 1.0)` 生成的 `PROJECT_VERSION_MAJOR/MINOR`（见 Demo7），**版本号只需在 `project` 里维护一处**。
+   - `CPACK_PACKAGE_VERSION`：包的完整版本号。这里直接复用 `project(... VERSION 1.0)` 生成的 `PROJECT_VERSION`（见 Demo7），**版本号只需在 `project` 里维护一处**。
 
 3. `include(CPack)`
    真正导入 CPack 模块。它会读取前面设置的 `CPACK_*` 变量，在 `build/` 里生成 `CPackConfig.cmake` 和 `CPackSourceConfig.cmake` 两份打包配置。
@@ -64,15 +63,15 @@ cpack -C CPackSourceConfig.cmake
 
 > CPack 打包基于 `install` 规则（见 Demo5），所以写好了 `install` 才能正常打包。
 
-生成产物（依平台而定，Linux 下典型如）：
+生成产物（名称依平台和 CPack 生成器而定，下面只是示例）：
 
 ```
-Demo8-1.0.0-Linux.sh           # 自解压脚本
-Demo8-1.0.0-Linux.tar.gz       # tar.gz 压缩包
-Demo8-1.0.0-Linux.tar.Z        # tar.Z 压缩包
+Demo8-1.0-Linux.sh             # 自解压脚本
+Demo8-1.0-Linux.tar.gz         # tar.gz 压缩包
+Demo8-1.0-Darwin.tar.gz        # macOS 上可能生成的名称
 ```
 
-> 旧教程示例产物带三位版本号 `1.0.1`；本仓库 `project` 声明的是 `1.0`，所以实际产物形如 `Demo8-1.0.0-Linux.sh`。
+> 产物中的版本号来自 `CPACK_PACKAGE_VERSION`，平台名称来自当前系统或 CPack 生成器。若要生成三段式版本号，应把 `project` 的版本改为 `1.0.0`。
 
 ## CPack 与 install 的关系
 

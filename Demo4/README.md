@@ -43,8 +43,11 @@ if(USE_MYMATH)
     add_subdirectory(math)
     target_link_libraries(Demo PRIVATE MathFunctions)
 else()
-    # 使用标准库 pow，Linux 下需链接数学库 m
-    target_link_libraries(Demo PRIVATE m)
+    # 使用平台提供的 pow。Linux 常见需要链接数学库 m；
+    # Windows 不应无条件链接名为 m 的库。
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(Demo PRIVATE m)
+    endif()
 endif()
 ```
 
@@ -76,9 +79,9 @@ endif()
    因为 `config.h` 生成在 `build/`，必须把 `build/` 加进 `Demo` 的头文件搜索路径，否则 `#include <config.h>` 找不到。
 
 5. `if(USE_MYMATH) / else() / endif()`
-   CMake 的条件分支：`ON` 时构建 `math/` 并链接自带库；`OFF` 时链接系统数学库 `m`（`pow` 在 Linux 上需要它）。
+   CMake 的条件分支：`ON` 时构建 `math/` 并链接自带库；`OFF` 时使用平台提供的 `pow`。Linux 常见需要额外链接数学库 `m`，而 Windows 不应无条件链接名为 `m` 的库。
 
-6. C 侧的 `#ifdef USE_MYMATH`（见 [main.cc](main.cc)）
+6. C/C++ 侧的 `#ifdef USE_MYMATH`（见 [main.cc](main.cc)）
    根据宏是否存在，选择调用自带的 `power()` 还是标准库 `pow()`。
 
 ## ⚠️ 关键顺序：option 必须在 configure_file 之前
