@@ -74,6 +74,159 @@ if() 决定构建和链接哪个库
 
 `#cmakedefine USE_MYMATH` 会根据变量真假生成 `#define` 或 `/* #undef */`。因此 `option()` 必须在 `configure_file()` 之前执行。
 
+### 这几个阶段分别发生了什么？
+
+这段流程可以拆成三个阶段：
+
+```text
+配置阶段：执行 CMakeLists.txt
+        ↓
+生成阶段：生成 build/config.h 和构建文件
+        ↓
+编译阶段：编译器读取 config.h，决定编译哪段代码
+```
+
+#### 1. 配置阶段：CMake 变量存在
+
+执行：
+
+```sh
+cmake -S . -B build-off -DUSE_MYMATH=OFF
+```
+
+此时 `USE_MYMATH` 是 CMake 变量。它存在于 CMake 的配置过程和构建目录缓存中，C++ 编译器还没有看到它。
+
+可以使用下面的命令观察缓存值：
+
+```sh
+cmake -LA -N build-off | grep USE_MYMATH
+```
+
+#### 2. 生成阶段：CMake 生成配置头文件
+
+执行到 [CMakeLists.txt](CMakeLists.txt) 中的 `configure_file()` 时，CMake 读取 [config.h.in](config.h.in)，生成：
+
+```text
+build-off/config.h
+```
+
+当选项为 `OFF` 时，生成结果类似：
+
+```c
+/* #undef USE_MYMATH */
+```
+
+当选项为 `ON` 时，生成结果类似：
+
+```c
+#define USE_MYMATH
+```
+
+这就是 CMake 变量变成 C/C++ 预处理宏的过程。
+
+#### 3. 编译阶段：编译器读取 C/C++ 宏
+
+编译 [main.cc](main.cc) 时，编译器会读取生成的 [config.h](build/config.h)，然后处理：
+
+```cpp
+#ifdef USE_MYMATH
+    // 使用自带的 power()
+#else
+    // 使用平台提供的 pow()
+#endif
+```
+
+注意：`#ifdef` 是编译器处理的 C/C++ 预处理指令，`if(USE_MYMATH)` 是 CMake 处理的条件语句。它们名字相似，但发生在不同阶段。
+
+### 为什么要生成 `config.h`？
+
+因为 CMake 变量不能直接被 C++ 源码读取。下面两种语言使用不同的变量系统：
+
+```text
+CMake：USE_MYMATH=OFF
+    ↓ configure_file()
+C/C++：/* #undef USE_MYMATH */
+```
+
+生成的配置头文件适合保存构建结果，例如：
+
+- 是否启用某个功能；
+- 当前平台是否提供某个函数；
+- 项目版本号；
+- 头文件或库是否存在；
+- 编译时选择的后端实现。
+
+### 实际项目中的常见用法
+
+真实项目中，配置选项通常代表功能或后端选择，例如：
+
+```cmake
+option(BUILD_TESTING "Build tests" ON)
+option(ENABLE_LOGGING "Enable logging" OFF)
+option(USE_OPENSSL "Use OpenSSL backend" ON)
+```
+
+然后通过配置头文件传给源码：
+
+```c
+#cmakedefine ENABLE_LOGGING
+#cmakedefine USE_OPENSSL
+```
+
+源码可以根据配置结果编译不同实现：
+
+```cpp
+#ifdef USE_OPENSSL
+    // 使用 OpenSSL 实现
+#else
+    // 使用内置实现
+#endif
+```
+
+构建命令可以用于生成不同产品版本：
+
+```sh
+# 默认版本
+cmake -S . -B build-default
+
+# 关闭日志
+cmake -S . -B build-no-log -DENABLE_LOGGING=OFF
+
+# 使用另一种后端
+cmake -S . -B build-openssl -DUSE_OPENSSL=ON
+```
+
+### 为什么不同配置最好使用不同构建目录？
+
+CMake 会把选项保存到构建目录的缓存中。这样做可以保留不同配置的中间文件和生成结果：
+
+```text
+build-default/   默认配置
+build-no-log/    关闭日志
+build-openssl/   OpenSSL 后端
+```
+
+如果反复在同一个目录中切换大量选项，旧缓存、旧生成文件和新配置可能混在一起，容易造成“明明改了选项但结果没有变化”的问题。
+
+### 什么时候不需要 `configure_file()`？
+
+如果只是给某个 target 增加一个简单的预处理宏，可以直接使用：
+
+```cmake
+target_compile_definitions(Demo PRIVATE ENABLE_LOGGING)
+```
+
+一般可以这样区分：
+
+| 需求 | 推荐方式 |
+| --- | --- |
+| 只给一个 target 增加简单宏 | `target_compile_definitions()` |
+| 生成多个配置值或配置文件 | `configure_file()` |
+| 把版本号、检测结果传给源码 | `configure_file()` |
+| 根据选项决定是否构建某个库 | CMake 的 `if()` |
+
+本 Demo 同时使用了三种机制：`option()` 保存用户选择，`configure_file()` 把选择写入头文件，`if()` 决定是否构建和链接 `MathFunctions`。
+
 ## 4. 构建、运行与观察
 
 默认使用自带实现：

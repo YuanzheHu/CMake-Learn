@@ -76,6 +76,8 @@ endif()
 3. `if(NOT HAVE_POW)`
    CMake 条件判断：`NOT` 取反。只有系统**没有** `pow` 时，才构建 `math/` 并链接自带的 `MathFunctions`。反过来，有 `pow` 时就走平台数学库或运行库。macOS 通常由系统运行库提供；Linux 上常见位于 `libm`，是否需要显式 `-lm` 取决于检测方式和工具链。
 
+   本仓库中的 [math/CMakeLists.txt](math/CMakeLists.txt) 使用 `SHARED`，因此在确实需要自带实现时，会生成动态库；如果当前平台已经提供 `pow`，这个备用库会被跳过，这是本 Demo 环境检测逻辑的一部分。
+
 4. `#cmakedefine HAVE_POW` + `#ifdef HAVE_POW`（见 [main.cc](main.cc)）
    把 CMake 的检测结果翻译成 C 宏，源码据此选择 `pow()` 或 `power()`。注意这里的语义与 Demo5 相反：`HAVE_POW` 为真时用平台数学函数。
 

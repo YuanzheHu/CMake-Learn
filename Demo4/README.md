@@ -110,7 +110,7 @@ ldd build/Demo
 安装到临时目录：
 
 ```sh
-cmake --install build --prefix "$PWD/stage"
+cmake --install build --prefix "$PWD/install"
 ```
 
 这条命令不是重新编译，而是执行 [CMakeLists.txt](CMakeLists.txt) 中声明的 `install(...)` 规则，把构建产物复制并整理到安装目录。
@@ -119,12 +119,12 @@ cmake --install build --prefix "$PWD/stage"
 
 - `cmake --install build`：执行 `build/` 中已经生成的安装脚本；
 - `--prefix`：临时指定安装根目录；
-- `"$PWD/stage"`：当前目录下的 `stage/` 目录，其中 `$PWD` 表示当前工作目录。
+- `"$PWD/install"`：当前目录下的 `install/` 目录，其中 `$PWD` 表示当前工作目录。
 
 安装结果通常类似：
 
 ```text
-stage/
+install/
 ├── bin/
 │   └── Demo
 ├── include/
@@ -139,13 +139,13 @@ stage/
 build/
     开发构建产物，供当前项目测试
 
-stage/
+install/
     模拟正式安装结果，供用户或其他项目使用
 ```
 
-使用 `stage/` 而不是直接安装到系统目录，是因为默认安装目录可能是 `/usr/local`，需要管理员权限，也可能污染系统环境。临时安装目录便于检查、删除和重新生成。
+使用 `install/` 而不是直接安装到系统目录，是因为默认安装目录可能是 `/usr/local`，需要管理员权限，也可能污染系统环境。项目内的安装目录便于检查、删除和重新生成。
 
-macOS 上预计可以看到 `stage/lib/libMathFunctions.dylib`。
+macOS 上预计可以看到 `install/lib/libMathFunctions.dylib`。
 
 ## 5. 常见问题与本节边界
 

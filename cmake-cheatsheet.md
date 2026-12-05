@@ -10,7 +10,8 @@
 | `cmake_minimum_required(VERSION 3.16)` | 声明所需 CMake 最低版本 | [Demo1](Demo1) |
 | `project(NAME VERSION 1.0 LANGUAGES CXX)` | 项目名 / 版本号 / 使用的语言 | [Demo8](Demo8) |
 | `add_executable(Demo main.cc)` | 把源文件编译成可执行文件 `Demo` | [Demo1](Demo1) |
-| `add_library(MathFunctions STATIC MathFunctions.cc)` | 生成库（`STATIC` 静态 / `SHARED` 动态 / `MODULE` 插件） | [Demo3](Demo3) / [Demo4](Demo4) |
+| `add_library(MathFunctions STATIC MathFunctions.cc)` | 生成静态库 | [Demo3](Demo3) |
+| `add_library(MathFunctions SHARED MathFunctions.cc)` | 生成动态库 | [Demo4](Demo4) |
 | `add_subdirectory(math)` | 进入子目录，处理那里的 `CMakeLists.txt` | [Demo3](Demo3) |
 
 ## 2. 目标属性（现代 CMake 核心，target-based）

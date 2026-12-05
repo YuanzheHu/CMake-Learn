@@ -51,9 +51,103 @@ set_tests_properties(test_usage
 
 ```text
 <prefix>/bin/Demo
-<prefix>/lib/libMathFunctions.a
+<prefix>/lib/libMathFunctions.dylib   # macOS；Linux 通常是 .so
 <prefix>/include/MathFunctions.h
 ```
+
+### 为什么构建成功后还需要安装？
+
+构建和安装解决的是两个不同的问题：
+
+```text
+构建：如何把源码变成当前项目可以运行的文件？
+安装：这些文件应该以什么目录结构交付给别人？
+```
+
+构建目录主要服务于开发者：
+
+```text
+build/
+├── Demo
+├── CMakeFiles/
+└── math/
+    └── libMathFunctions.dylib
+```
+
+它里面包含大量编译中间文件，不适合直接交给用户，也不适合作为其他项目的依赖目录。
+
+安装目录则是整理后的交付结果：
+
+```text
+install/
+├── bin/
+│   └── Demo
+├── include/
+│   └── MathFunctions.h
+└── lib/
+    └── libMathFunctions.dylib
+```
+
+因此，`install()` 的作用不是重新编译，而是声明：
+
+```text
+哪个 target 需要交付
+哪些头文件属于公共接口
+这些文件应该安装到哪个目录
+```
+
+### 实际项目中什么时候需要安装？
+
+如果项目只是公司内部的单个应用，程序只在本项目内部运行，可能只需要构建，不一定需要完整的安装规则：
+
+```text
+源码 → build/ → 内部部署脚本
+```
+
+但以下项目通常需要安装：
+
+- 发布给其他用户的命令行程序；
+- 提供给其他项目使用的 C++ 库；
+- 需要被系统包管理器管理的软件；
+- 需要生成 Docker 镜像或产品发布目录的项目；
+- 需要通过 CPack 生成安装包的项目。
+
+对于一个可复用的 C++ 库，安装结果通常分为两类：
+
+```text
+开发包：
+├── include/MathFunctions.h
+├── lib/libMathFunctions.dylib
+└── lib/cmake/MathFunctions/...
+
+运行时包：
+└── lib/libMathFunctions.dylib
+```
+
+开发者编译其他程序时需要头文件和链接信息；普通用户运行已经编译好的程序时，通常只需要动态库。
+
+### `CMAKE_INSTALL_PREFIX` 的意义
+
+安装规则中的路径通常是相对路径：
+
+```cmake
+install(TARGETS Demo DESTINATION bin)
+```
+
+真正的完整路径由安装前缀决定：
+
+```text
+CMAKE_INSTALL_PREFIX + DESTINATION
+```
+
+例如：
+
+```text
+/opt/tinycalc + bin  = /opt/tinycalc/bin
+/opt/tinycalc + lib  = /opt/tinycalc/lib
+```
+
+本 Demo 使用 `install/` 作为项目内安装目录，是为了模拟正式安装，同时避免直接写入 `/usr/local` 等系统目录。
 
 ### CTest
 
@@ -67,13 +161,13 @@ set_tests_properties(test_usage
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
-cmake --install build --prefix "$PWD/stage"
+cmake --install build --prefix "$PWD/install"
 ```
 
 查看安装结果：
 
 ```sh
-find stage -type f
+find install -type f
 ```
 
 应该能看到 `bin`、`lib` 和 `include` 下的文件。
