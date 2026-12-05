@@ -4,9 +4,15 @@ cmake_minimum_required(VERSION 3.16)
 # 项目信息：用 VERSION 声明版本，CMake 会自动生成 PROJECT_VERSION_MAJOR/MINOR
 project(Demo9 VERSION 1.0 LANGUAGES CXX)
 
-# 检查系统是否支持 pow 函数
-include(CheckFunctionExists)
-check_function_exists(pow HAVE_POW)
+# 默认把安装结果放到项目根目录的 install/，与 build/ 分离。
+# 用户仍然可以通过 -DCMAKE_INSTALL_PREFIX=... 覆盖这个默认路径。
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX
+        "${PROJECT_SOURCE_DIR}/install"
+        CACHE PATH "Installation directory"
+        FORCE
+    )
+endif()
 
 # 加入配置头文件
 configure_file(
@@ -14,13 +20,25 @@ configure_file(
     "${PROJECT_BINARY_DIR}/config.h"
 )
 
+# 始终使用项目自己的 MathFunctions 动态库，不依赖系统 pow
+add_subdirectory(math)
+
 # 指定生成目标
 add_executable(Demo main.cc)
 target_include_directories(Demo PRIVATE "${PROJECT_BINARY_DIR}")
+target_link_libraries(Demo PRIVATE MathFunctions)
 
-if(NOT HAVE_POW)
-    add_subdirectory(math)
-    target_link_libraries(Demo PRIVATE MathFunctions)
+# 让安装后的 Demo 按照相对目录查找动态库：
+#   macOS: bin/Demo -> ../lib/libMathFunctions.dylib
+#   Linux: bin/Demo -> ../lib/libMathFunctions.so
+if(APPLE)
+    set_target_properties(Demo PROPERTIES
+        INSTALL_RPATH "@loader_path/../lib"
+    )
+elseif(UNIX)
+    set_target_properties(Demo PROPERTIES
+        INSTALL_RPATH "$ORIGIN/../lib"
+    )
 endif()
 
 # ---- 安装规则 ----
@@ -48,4 +66,5 @@ do_test(2 10 "is 1024")
 include(InstallRequiredSystemLibraries)
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/License.txt")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_DIRECTORY "${PROJECT_SOURCE_DIR}/install/packages")
 include(CPack)
