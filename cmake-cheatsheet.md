@@ -1,7 +1,7 @@
 # CMake 命令速记
 
 > 常用 CMake 命令速查表，涵盖本仓库 Demo1~Demo8 用到的全部命令 + 少量高频补充。
-> 详细讲解见各 Demo 目录下的编号笔记：[NOTE.1](Demo1/NOTE.1.md) ~ [NOTE.8](Demo8/NOTE.8.md)。
+> 详细讲解见各 Demo 目录下的 [README](Demo1/README.md) ~ [README](Demo8/README.md)。
 
 ## 1. 基础：项目与目标
 
